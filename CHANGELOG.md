@@ -17,6 +17,8 @@ All notable changes to FinView are documented here.
   `/quotes?range=`). Quitar un valor del watchlist no lo quita de Opciones ni de Zonas Clave.
   Las cotizaciones salen de `prices._fetch_yahoo_prices` en una descarga para todos los
   tickers, con caché de 5 min; un ticker que Yahoo no devuelve sale como "—".
+- Límites: hasta 100 valores por usuario, tickers validados (letras, números y `. - ^ =`) antes
+  de llegar a Yahoo, y la caché de cotizaciones barre lo caducado con un tope de 500 entradas.
 
 ### Los desgloses ESEF rechazados dejan rastro, y las filas de subtotal ya no los tumban — 2026-11-06
 

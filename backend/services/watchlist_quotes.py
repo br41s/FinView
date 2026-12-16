@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 
 _QUOTES_CACHE: dict[tuple[str, tuple[str, ...]], tuple[dict[str, dict], float]] = {}
 _QUOTES_TTL = 300.0  # seconds
+_QUOTES_MAX_KEYS = 500  # every add/remove makes a new key; expired ones are swept on write
 _CACHE_LOCK = threading.Lock()
 
 
@@ -137,8 +138,13 @@ def build_quotes(items: list[tuple[str, str]], range_: str) -> list[dict]:
         try:
             rows_by_ticker = _build_rows(tickers, range_)
             if any(row.get("price") is not None for row in rows_by_ticker.values()):
+                now = time.time()
                 with _CACHE_LOCK:
-                    _QUOTES_CACHE[cache_key] = (rows_by_ticker, time.time())
+                    for key in [k for k, v in _QUOTES_CACHE.items() if now - v[1] >= _QUOTES_TTL]:
+                        del _QUOTES_CACHE[key]
+                    while len(_QUOTES_CACHE) >= _QUOTES_MAX_KEYS:
+                        del _QUOTES_CACHE[min(_QUOTES_CACHE, key=lambda k: _QUOTES_CACHE[k][1])]
+                    _QUOTES_CACHE[cache_key] = (rows_by_ticker, now)
         except Exception:
             logger.exception("watchlist quotes failed (range=%s)", range_)
             rows_by_ticker = {ticker: _empty_row(ticker) for ticker in tickers}

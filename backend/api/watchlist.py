@@ -1,6 +1,7 @@
 """Dashboard watchlist API — followed tickers, quotes and sparklines."""
 
 import logging
+import re
 import time
 from typing import Literal
 
@@ -37,6 +38,29 @@ def _to_watch_item_out(item: FollowedInstrument) -> WatchItemOut:
 
 def _normalise(raw: str) -> str:
     return raw.strip().upper()
+
+
+# Yahoo symbols: AAPL, SAN.MC, BT-A.L, ^GSPC, EURUSD=X, GC=F. Anything else never
+# reaches a Yahoo URL. MAX_WATCH bounds the one batched download per quotes call
+# (it runs without a Budget on purpose, see watchlist_quotes._build_rows).
+_TICKER_RE = re.compile(r"[A-Z0-9^][A-Z0-9.\-=^]{0,19}")
+MAX_WATCH = 100
+
+
+def _full() -> str:
+    return f"La watchlist admite hasta {MAX_WATCH} valores"
+
+
+def _valid(ticker: str) -> bool:
+    return _TICKER_RE.fullmatch(ticker) is not None
+
+
+def _watch_count(db, user_id: int) -> int:
+    return (
+        db.query(FollowedInstrument)
+        .filter(FollowedInstrument.user_id == user_id, FollowedInstrument.watch_enabled.is_(True))
+        .count()
+    )
 
 
 # One Yahoo search per ticker added without a name (pasted lists, a typed ticker).
@@ -83,12 +107,15 @@ def add_watch_item(body: WatchItemIn, db: DbSession, user: CurrentUser):
     ticker = _normalise(body.ticker)
     if not ticker:
         raise HTTPException(status_code=422, detail="Ticker vacío")
-    if len(ticker) > 20:
-        raise HTTPException(status_code=422, detail="Ticker demasiado largo (máximo 20 caracteres)")
+    if not _valid(ticker):
+        raise HTTPException(status_code=422, detail="Ticker no válido")
 
     existing = watchlist_service.get_followed(db, user.id, ticker)
     if existing is not None and existing.watch_enabled:
         raise HTTPException(status_code=409, detail="El ticker ya está en la watchlist")
+
+    if _watch_count(db, user.id) >= MAX_WATCH:
+        raise HTTPException(status_code=422, detail=_full())
 
     name = body.name.strip() or _lookup_names([ticker]).get(ticker, "")
     item = watchlist_service.enable_watch(db, user.id, ticker, name)
@@ -112,13 +139,13 @@ def add_watch_items_bulk(body: WatchBulkIn, db: DbSession, user: CurrentUser):
     for ticker in tickers:
         if not ticker:
             continue
-        existing = (
-            watchlist_service.get_followed(db, user.id, ticker) if len(ticker) <= 20 else None
-        )
-        if len(ticker) > 20 or (existing is not None and existing.watch_enabled):
+        existing = watchlist_service.get_followed(db, user.id, ticker) if _valid(ticker) else None
+        if not _valid(ticker) or (existing is not None and existing.watch_enabled):
             skipped.append(ticker)
         else:
             to_add.append(ticker)
+    if _watch_count(db, user.id) + len(to_add) > MAX_WATCH:
+        raise HTTPException(status_code=422, detail=_full())
 
     names = _lookup_names(to_add)
     try:

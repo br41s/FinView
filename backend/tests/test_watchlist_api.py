@@ -321,3 +321,43 @@ def test_names_filled_from_search_when_missing(db, client, monkeypatch):
         "/api/watchlist", json={"ticker": "MSFT", "name": "Mine"}, headers=_auth(user)
     )
     assert kept.json()["name"] == "Mine"
+
+
+def test_invalid_ticker_rejected_and_skipped_in_bulk(db, client):
+    user = _seed(db)
+    for bad in ["AAPL/../X", "A B", "X" * 21, "?q=1"]:
+        res = client.post("/api/watchlist", json={"ticker": bad}, headers=_auth(user))
+        assert res.status_code == 422, bad
+    for ok in ["^GSPC", "EURUSD=X", "BT-A.L"]:
+        res = client.post("/api/watchlist", json={"ticker": ok}, headers=_auth(user))
+        assert res.status_code == 201, ok
+
+    bulk = client.post(
+        "/api/watchlist/bulk", json={"tickers": ["msft", "a/b"]}, headers=_auth(user)
+    )
+    assert [i["ticker"] for i in bulk.json()["added"]] == ["MSFT"]
+    assert bulk.json()["skipped"] == ["A/B"]
+
+
+def test_watchlist_capped_per_user(db, client, monkeypatch):
+    from backend.api import watchlist as watchlist_api
+
+    monkeypatch.setattr(watchlist_api, "MAX_WATCH", 3)
+    user = _seed(db)
+    res = client.post(
+        "/api/watchlist/bulk", json={"tickers": ["A", "B", "C", "D"]}, headers=_auth(user)
+    )
+    assert res.status_code == 422
+    client.post("/api/watchlist/bulk", json={"tickers": ["A", "B", "C"]}, headers=_auth(user))
+    res = client.post("/api/watchlist", json={"ticker": "D"}, headers=_auth(user))
+    assert res.status_code == 422
+    assert res.json()["detail"] == "La watchlist admite hasta 3 valores"
+
+
+def test_quotes_cache_sweeps_expired_entries(monkeypatch):
+    fake = FakeYahoo(daily={"AAPL": [1.0, 2.0]})
+    monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", fake)
+    watchlist_quotes._QUOTES_CACHE[("1D", ("OLD",))] = ({}, 0.0)
+    watchlist_quotes.build_quotes([("AAPL", "")], "1D")
+    assert ("1D", ("OLD",)) not in watchlist_quotes._QUOTES_CACHE
+    assert ("1D", ("AAPL",)) in watchlist_quotes._QUOTES_CACHE

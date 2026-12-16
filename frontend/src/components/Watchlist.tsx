@@ -170,7 +170,7 @@ export function Watchlist() {
         setNotice(
           `Añadidos ${res.added.length}` +
             (res.skipped.length > 0
-              ? `, ya estaban: ${res.skipped.join(", ")}`
+              ? `; no añadidos (ya estaban o no son válidos): ${res.skipped.join(", ")}`
               : ""),
         );
         await reloadAfterAdd();
