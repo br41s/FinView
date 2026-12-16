@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 
 _QUOTES_CACHE: dict[tuple[str, tuple[str, ...]], tuple[dict[str, dict], float]] = {}
 _QUOTES_TTL = 300.0  # seconds
-_QUOTES_MAX_KEYS = 500  # every add/remove makes a new key; expired ones are swept on write
+_QUOTES_MAX_KEYS = 100  # worst case ~100 x 200 tickers x 120 points; expired keys swept on write
 _CACHE_LOCK = threading.Lock()
 
 
