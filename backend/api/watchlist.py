@@ -44,7 +44,7 @@ def _normalise(raw: str) -> str:
 # reaches a Yahoo URL. MAX_WATCH bounds the one batched download per quotes call
 # (it runs without a Budget on purpose, see watchlist_quotes._build_rows).
 _TICKER_RE = re.compile(r"[A-Z0-9^][A-Z0-9.\-=^]{0,19}")
-MAX_WATCH = 100
+MAX_WATCH = 200
 
 
 def _full() -> str:
@@ -199,5 +199,7 @@ def list_watch_quotes(
         .order_by(FollowedInstrument.created_at, FollowedInstrument.id)
         .all()
     )
-    rows = watchlist_quotes.build_quotes([(i.ticker, i.name) for i in items], range_)
+    # The cap above is checked before insert, so concurrent adds can overshoot it;
+    # the clamp keeps the single un-budgeted Yahoo download bounded regardless.
+    rows = watchlist_quotes.build_quotes([(i.ticker, i.name) for i in items[:MAX_WATCH]], range_)
     return [WatchQuoteOut(**row) for row in rows]
