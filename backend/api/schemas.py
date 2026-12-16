@@ -248,6 +248,38 @@ class WatchlistItemOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class WatchItemIn(BaseModel):
+    ticker: str
+    name: str = ""
+
+
+class WatchBulkIn(BaseModel):
+    tickers: list[str]
+
+
+class WatchItemOut(BaseModel):
+    id: int
+    ticker: str
+    name: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class WatchBulkOut(BaseModel):
+    added: list[WatchItemOut]
+    skipped: list[str]
+
+
+class WatchQuoteOut(BaseModel):
+    ticker: str
+    name: str
+    currency: str
+    price: float | None
+    change_pct: float | None
+    spark: list[float]
+
+
 class OptionsSnapshotOut(BaseModel):
     id: int
     timestamp: datetime

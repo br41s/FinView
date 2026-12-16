@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from backend.models import (
     Base,
+    FollowedInstrument,
     User,
     ZonasClaveAnalysis,
     ZonasClaveWatchlistItem,
@@ -211,3 +212,54 @@ def test_disable_zonas_keeps_row_when_options_on(db):
     item = _followed(db, "AAPL")
     assert item is not None
     assert item.options_enabled and not item.zonas_enabled
+
+
+# ── Watch lens ────────────────────────────────────────────────────────
+
+
+def test_enable_disable_watch_prunes_row(db):
+    svc.enable_watch(db, 1, "aapl", "Apple")
+    db.commit()
+    item = _followed(db, "AAPL")
+    assert item is not None and item.watch_enabled
+
+    svc.disable_watch(db, item)
+    db.commit()
+    assert _followed(db, "AAPL") is None
+
+
+def test_disable_watch_keeps_row_when_options_on(db):
+    svc.enable_options(db, 1, "AAPL")
+    svc.enable_watch(db, 1, "AAPL")
+    db.commit()
+
+    svc.disable_watch(db, _followed(db, "AAPL"))
+    db.commit()
+    item = _followed(db, "AAPL")
+    assert item is not None
+    assert item.options_enabled and not item.watch_enabled
+
+
+def test_disable_options_keeps_row_when_watch_on(db):
+    svc.enable_options(db, 1, "AAPL")
+    svc.enable_watch(db, 1, "AAPL")
+    db.commit()
+
+    svc.disable_options(db, _followed(db, "AAPL"))
+    db.commit()
+    item = _followed(db, "AAPL")
+    assert item is not None
+    assert item.watch_enabled and not item.options_enabled
+
+
+def test_enable_watch_reuses_existing_options_row(db):
+    svc.enable_options(db, 1, "AAPL", "Apple")
+    db.commit()
+
+    item = svc.enable_watch(db, 1, "aapl")
+    db.commit()
+
+    rows = db.query(FollowedInstrument).filter_by(user_id=1, ticker="AAPL").all()
+    assert len(rows) == 1
+    assert rows[0].id == item.id
+    assert rows[0].options_enabled and rows[0].watch_enabled
