@@ -4,6 +4,20 @@ All notable changes to FinView are documented here.
 
 ## [Unreleased]
 
+### Watchlist en el dashboard — 2026-12-16
+
+#### Added
+- **Pestaña "Watchlist" en `/dashboard`**, al estilo de Trade Republic: por valor, nombre,
+  ticker, último precio, variación y un minigráfico, con periodo 1D / 1S / 1M / 1A (1D frente
+  al cierre de la sesión anterior). Se ve aunque no haya datos de brókers importados.
+- Se añade buscando por nombre (el buscador de Zonas Clave) o pegando varios tickers separados
+  por comas (máx. 50). Un ticker sin nombre lo busca en Yahoo, con un límite de 20 s.
+- Backend: interruptor `watch_enabled` en `followed_instruments` (registrado en
+  `_ADDITIVE_COLUMNS`) y API `/api/watchlist` (listar, añadir, en bloque, quitar,
+  `/quotes?range=`). Quitar un valor del watchlist no lo quita de Opciones ni de Zonas Clave.
+  Las cotizaciones salen de `prices._fetch_yahoo_prices` en una descarga para todos los
+  tickers, con caché de 5 min; un ticker que Yahoo no devuelve sale como "—".
+
 ### Los desgloses ESEF rechazados dejan rastro, y las filas de subtotal ya no los tumban — 2026-11-06
 
 #### Added
