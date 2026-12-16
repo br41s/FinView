@@ -114,6 +114,31 @@ export interface ZcTickerSearchResult {
   exchange: string;
 }
 
+// ── Watchlist types ──────────────────────────────────────────────────
+
+export interface WatchItem {
+  id: number;
+  ticker: string;
+  name: string;
+  created_at: string;
+}
+
+export interface WatchQuote {
+  ticker: string;
+  name: string;
+  currency: string;
+  price: number | null;
+  change_pct: number | null;
+  spark: number[];
+}
+
+export type WatchRange = "1D" | "1W" | "1M" | "1Y";
+
+export interface WatchBulkResult {
+  added: WatchItem[];
+  skipped: string[];
+}
+
 export interface ZcZone {
   level: number;
   zone_type: "support" | "resistance";
@@ -862,6 +887,24 @@ export const api = {
     startScheduler: () => send("POST", "/zonas-clave/scheduler/start"),
 
     stopScheduler: () => send("POST", "/zonas-clave/scheduler/stop"),
+  },
+
+  // Watchlist
+  watchlist: {
+    list: () => fetchJSON<WatchItem[]>("/watchlist"),
+
+    quotes: (range: WatchRange) =>
+      fetchJSON<WatchQuote[]>(`/watchlist/quotes?range=${range}`),
+
+    add: (ticker: string, name = "") =>
+      send<WatchItem>("POST", "/watchlist", { ticker, name }),
+
+    addMany: (tickers: string[]) =>
+      send<WatchBulkResult>("POST", "/watchlist/bulk", { tickers }),
+
+    remove: async (id: number) => {
+      await send("DELETE", `/watchlist/${id}`);
+    },
   },
 
   // Geo-Intel

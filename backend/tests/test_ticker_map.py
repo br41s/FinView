@@ -41,6 +41,11 @@ def test_a_curated_isin_resolves_without_any_stored_row(db):
     assert ticker_map.resolve(db, CURATED_ISIN) == CURATED_TICKER
 
 
+def test_ren_resolves_to_its_own_listing_not_edp_renovaveis(db):
+    """PTREL0AM0008 is REN; EDPR.LS is EDP Renovaveis, a different company."""
+    assert ticker_map.resolve(db, "PTREL0AM0008") == "RENE.LS"
+
+
 def test_a_remembered_isin_resolves(db):
     ticker_map.remember(db, UNKNOWN_ISIN, "AAPL")
 

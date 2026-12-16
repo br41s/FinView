@@ -48,7 +48,7 @@ def ensure_followed(db: Session, user_id: int, ticker: str, name: str = "") -> F
 
 
 def _prune_if_lensless(db: Session, item: FollowedInstrument) -> None:
-    if not item.options_enabled and not item.zonas_enabled:
+    if not item.options_enabled and not item.zonas_enabled and not item.watch_enabled:
         db.delete(item)
 
 
@@ -102,6 +102,21 @@ def disable_zonas(db: Session, user_id: int, child: ZonasClaveWatchlistItem) -> 
     if item is not None:
         item.zonas_enabled = False
         _prune_if_lensless(db, item)
+
+
+# ── Watch lens (dashboard watchlist) ─────────────────────────────────
+
+
+def enable_watch(db: Session, user_id: int, ticker: str, name: str = "") -> FollowedInstrument:
+    item = ensure_followed(db, user_id, ticker, name)
+    item.watch_enabled = True
+    return item
+
+
+def disable_watch(db: Session, item: FollowedInstrument) -> None:
+    """Turn the watch lens off; the caller commits. Prunes the row when no lens remains."""
+    item.watch_enabled = False
+    _prune_if_lensless(db, item)
 
 
 # ── One-off legacy migration ──────────────────────────────────────────

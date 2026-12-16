@@ -21,6 +21,7 @@ from backend.api.charts import router as charts_router
 from backend.api.options import router as options_router
 from backend.api.geo import router as geo_router
 from backend.api.zonas_clave import router as zonas_clave_router
+from backend.api.watchlist import router as watchlist_router
 from backend.api.alt_investments import router as alt_investments_router
 from backend.api.users import router as users_router
 from backend.api.brokers import router as brokers_router
@@ -196,6 +197,7 @@ app.include_router(fiscal_router, prefix="/api")
 app.include_router(charts_router, prefix="/api")
 app.include_router(options_router, prefix="/api")
 app.include_router(zonas_clave_router, prefix="/api")
+app.include_router(watchlist_router, prefix="/api")
 app.include_router(geo_router, prefix="/api")
 app.include_router(alt_investments_router, prefix="/api")
 app.include_router(users_router, prefix="/api")

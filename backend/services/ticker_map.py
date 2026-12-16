@@ -158,7 +158,7 @@ CURATED: dict[str, str] = {
     # Brazil
     "BRPETRACNOR9": "PETR3.SA",   # Petrobras ORD (Bovespa)
     # Portugal
-    "PTREL0AM0008": "EDPR.LS",    # Redes Energeticas
+    "PTREL0AM0008": "RENE.LS",    # REN - Redes Energeticas Nacionais (EDPR.LS is EDP Renovaveis)
     # Austria
     "AT0000831706": "WIE.VI",     # Wienerberger
     # Canada

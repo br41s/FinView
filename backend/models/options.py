@@ -45,6 +45,7 @@ class FollowedInstrument(Base):
     - zonas_enabled:   has a synced ZonasClaveWatchlistItem child row, which
       still parents ZonasClaveAnalysis via its own FK (kept internal on
       purpose — no FK surgery in prod).
+    - watch_enabled:   shows in the dashboard watchlist (/api/watchlist).
     A row with no lens enabled is pruned.
     """
 
@@ -57,6 +58,7 @@ class FollowedInstrument(Base):
     options_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     options_paused: Mapped[bool] = mapped_column(Boolean, default=False)
     zonas_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    watch_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=lambda: datetime.now(timezone.utc))
 
     user: Mapped["User"] = relationship()

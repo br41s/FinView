@@ -45,6 +45,7 @@ import { GrossDividendsByCountryChart } from "@/components/charts/GrossDividends
 import { CompanyDividendsChart } from "@/components/charts/CompanyDividendsChart";
 import { PageHeader } from "@/components/PageHeader";
 import { TermsBanner } from "@/components/TermsBanner";
+import { Watchlist } from "@/components/Watchlist";
 import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
 import {
   Upload as UploadIcon,
@@ -52,6 +53,7 @@ import {
   Calculator,
   TrendingUp,
   Coins,
+  Star,
   FileText,
   LineChart,
   CalendarRange,
@@ -130,6 +132,7 @@ function IrpfSummary({ casillas }: Readonly<{ casillas: Casilla[] }>) {
 
 type View =
   | "graficas"
+  | "watchlist"
   | "rendimiento"
   | "casillas"
   | "declaracion"
@@ -387,6 +390,10 @@ function DashboardContent() {
               <BarChart3 className="h-4 w-4 sm:mr-1" />
               <span className="hidden sm:inline">Dashboard</span>
             </TabsTrigger>
+            <TabsTrigger value="watchlist" aria-label="Watchlist">
+              <Star className="h-4 w-4 sm:mr-1" />
+              <span className="hidden sm:inline">Watchlist</span>
+            </TabsTrigger>
             <TabsTrigger value="rendimiento" aria-label="Rendimiento">
               <TrendingUp className="h-4 w-4 sm:mr-1" />
               <span className="hidden sm:inline">Rendimiento</span>
@@ -459,11 +466,14 @@ function DashboardContent() {
             </div>
           )}
 
+          {/* Watchlist view */}
+          {view === "watchlist" && <Watchlist />}
+
           {/* Loading state */}
-          {view !== "importar" && loading && <DashboardSkeleton />}
+          {view !== "importar" && view !== "watchlist" && loading && <DashboardSkeleton />}
 
           {/* Error state */}
-          {view !== "importar" && !loading && error && (
+          {view !== "importar" && view !== "watchlist" && !loading && error && (
             <ErrorState
               message={error}
               onRetry={reload}
@@ -471,7 +481,7 @@ function DashboardContent() {
           )}
 
           {/* No data state */}
-          {view !== "importar" && !loading && !error && !hasData && (
+          {view !== "importar" && view !== "watchlist" && !loading && !error && !hasData && (
             <EmptyState
               icon={UploadIcon}
               title="No hay datos importados"
