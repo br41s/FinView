@@ -6,7 +6,14 @@ import { api } from "@/lib/api";
 import type { WatchItem, WatchQuote, WatchRange } from "@/lib/api";
 import { bestEffort } from "@/lib/bestEffort";
 import { formatCurrency } from "@/lib/format";
-import { changeClass, parseTickers, sparkPoints } from "@/lib/watchlist";
+import {
+  changeClass,
+  parseTickers,
+  sortWatchRows,
+  sparkPoints,
+  WATCH_SORTS,
+  type WatchSort,
+} from "@/lib/watchlist";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,6 +26,17 @@ const RANGES: { value: WatchRange; label: string }[] = [
   { value: "1M", label: "1M" },
   { value: "1Y", label: "1A" },
 ];
+
+const SORT_KEY = "finview.watchlist.sort";
+
+function savedSort(): WatchSort {
+  try {
+    const v = window.localStorage.getItem(SORT_KEY);
+    return WATCH_SORTS.some((s) => s.value === v) ? (v as WatchSort) : "added";
+  } catch {
+    return "added"; // storage blocked (private mode): fall back to the default
+  }
+}
 
 function errMessage(e: unknown): string {
   return e instanceof Error && e.message ? e.message : "Error inesperado";
@@ -36,6 +54,7 @@ export function Watchlist() {
   const [listError, setListError] = useState<string | null>(null);
   const [quotes, setQuotes] = useState<WatchQuote[]>([]);
   const [range, setRange] = useState<WatchRange>("1D");
+  const [sort, setSort] = useState<WatchSort>(savedSort);
   const [input, setInput] = useState("");
   const [matches, setMatches] = useState<
     { ticker: string; name: string; exchange: string }[]
@@ -201,6 +220,15 @@ export function Watchlist() {
     }
   }
 
+  function changeSort(next: WatchSort) {
+    setSort(next);
+    try {
+      window.localStorage.setItem(SORT_KEY, next);
+    } catch (e) {
+      bestEffort("watchlist sort persist")(e);
+    }
+  }
+
   function retryList() {
     setListError(null);
     setItems(null);
@@ -215,20 +243,34 @@ export function Watchlist() {
     <Card className="mx-auto max-w-3xl">
       <CardContent className="space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-medium">Watchlist</h2>
-          <div className="flex items-center gap-1" role="group" aria-label="Rango">
-            {RANGES.map((r) => (
-              <Button
-                key={r.value}
-                variant={range === r.value ? "secondary" : "ghost"}
-                size="sm"
-                aria-pressed={range === r.value}
-                onClick={() => setRange(r.value)}
-              >
-                {r.label}
-              </Button>
-            ))}
+          <div className="flex items-center gap-2">
+            <select
+              value={sort}
+              onChange={(e) => changeSort(e.target.value as WatchSort)}
+              aria-label="Ordenar watchlist"
+              className="h-8 rounded-md border bg-transparent px-2 text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {WATCH_SORTS.map((o) => (
+                <option key={o.value} value={o.value} className="bg-popover text-foreground">
+                  {o.label}
+                </option>
+              ))}
+            </select>
+            <div className="flex items-center gap-1" role="group" aria-label="Rango">
+              {RANGES.map((r) => (
+                <Button
+                  key={r.value}
+                  variant={range === r.value ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={range === r.value}
+                  onClick={() => setRange(r.value)}
+                >
+                  {r.label}
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
 
@@ -312,7 +354,11 @@ export function Watchlist() {
           </p>
         ) : (
           <ul className="divide-y">
-            {items.map((item) => {
+            {sortWatchRows(
+              items,
+              (it) => quoteByTicker.get(it.ticker.toUpperCase())?.change_pct ?? null,
+              sort,
+            ).map((item) => {
               const q = quoteByTicker.get(item.ticker.toUpperCase());
               const displayName = item.name || q?.name || item.ticker;
               const avatarBase = item.name.trim() || item.ticker;
