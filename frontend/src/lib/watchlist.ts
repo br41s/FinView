@@ -48,3 +48,34 @@ export function changeClass(v: number | null): string {
   if (v === null) return "text-muted-foreground";
   return plColor(v);
 }
+
+export type WatchSort = "added" | "name" | "gainers" | "losers";
+
+export const WATCH_SORTS: { value: WatchSort; label: string }[] = [
+  { value: "added", label: "Añadidos" },
+  { value: "name", label: "Nombre A–Z" },
+  { value: "gainers", label: "Más suben" },
+  { value: "losers", label: "Más bajan" },
+];
+
+/**
+ * Order watchlist rows for display. `added` keeps the server's order (date
+ * added). The change sorts follow the selected range and always put rows
+ * without a change last, whichever direction is chosen. Stable: ties keep
+ * the added order. Never mutates its input.
+ */
+export function sortWatchRows<T extends { ticker: string; name: string }>(
+  rows: T[],
+  changeOf: (row: T) => number | null,
+  mode: WatchSort,
+): T[] {
+  if (mode === "added") return rows;
+  const label = (r: T) => (r.name || r.ticker).toLocaleLowerCase("es");
+  return [...rows].sort((a, b) => {
+    if (mode === "name") return label(a).localeCompare(label(b), "es");
+    const ca = changeOf(a);
+    const cb = changeOf(b);
+    if (ca === null || cb === null) return ca === cb ? 0 : ca === null ? 1 : -1;
+    return mode === "gainers" ? cb - ca : ca - cb;
+  });
+}

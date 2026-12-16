@@ -4,6 +4,14 @@ All notable changes to FinView are documented here.
 
 ## [Unreleased]
 
+### Watchlist: ordenación — 2026-12-16
+
+#### Added
+- **Selector de orden en la Watchlist**: Añadidos (por defecto), Nombre A–Z, Más suben y Más bajan.
+  Las variaciones siguen el periodo elegido (1D/1S/1M/1A) y los valores sin cotización van siempre al
+  final. La elección se guarda en el navegador (`localStorage`). Solo frontend: `sortWatchRows` en
+  `frontend/src/lib/watchlist.ts`, con tests.
+
 ### Watchlist en el dashboard — 2026-12-16
 
 #### Added

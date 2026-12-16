@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changeClass, parseTickers, sparkPoints } from "./watchlist";
+import { changeClass, parseTickers, sortWatchRows, sparkPoints } from "./watchlist";
 
 describe("parseTickers", () => {
   it("splits on commas, semicolons, whitespace and newlines", () => {
@@ -66,5 +66,47 @@ describe("changeClass", () => {
 
   it("returns muted for null", () => {
     expect(changeClass(null)).toBe("text-muted-foreground");
+  });
+});
+
+describe("sortWatchRows", () => {
+  const rows = [
+    { ticker: "SAN.MC", name: "Banco Santander" },
+    { ticker: "AAPL", name: "Apple Inc." },
+    { ticker: "T", name: "" },
+    { ticker: "ITX.MC", name: "Inditex" },
+  ];
+  const change: Record<string, number | null> = {
+    "SAN.MC": -2.2, AAPL: 1.5, T: null, "ITX.MC": 0.4,
+  };
+  const changeOf = (r: { ticker: string }) => change[r.ticker];
+  const tickers = (rs: { ticker: string }[]) => rs.map((r) => r.ticker);
+
+  it("keeps the added order and the same array for 'added'", () => {
+    expect(sortWatchRows(rows, changeOf, "added")).toBe(rows);
+  });
+
+  it("sorts by name, falling back to the ticker, accent-aware", () => {
+    expect(tickers(sortWatchRows(rows, changeOf, "name"))).toEqual([
+      "AAPL", "SAN.MC", "ITX.MC", "T",
+    ]);
+  });
+
+  it("puts the biggest rise first for 'gainers', nulls last", () => {
+    expect(tickers(sortWatchRows(rows, changeOf, "gainers"))).toEqual([
+      "AAPL", "ITX.MC", "SAN.MC", "T",
+    ]);
+  });
+
+  it("puts the biggest fall first for 'losers', nulls still last", () => {
+    expect(tickers(sortWatchRows(rows, changeOf, "losers"))).toEqual([
+      "SAN.MC", "ITX.MC", "AAPL", "T",
+    ]);
+  });
+
+  it("does not mutate its input", () => {
+    const copy = [...rows];
+    sortWatchRows(rows, changeOf, "losers");
+    expect(rows).toEqual(copy);
   });
 });
