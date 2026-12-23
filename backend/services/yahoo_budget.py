@@ -23,7 +23,9 @@ import logging
 import threading
 import time
 
-import yfinance as yf
+from backend.services.lazy_import import lazy_module
+
+yf = lazy_module("yfinance")
 
 logger = logging.getLogger(__name__)
 

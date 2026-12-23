@@ -13,8 +13,6 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-import pdfplumber
-
 from backend.importers.base import (
     BBVAAnnualReport,
     ParsedPortfolioHolding,
@@ -23,6 +21,9 @@ from backend.importers.base import (
     country_from_isin,
     parse_eur_decimal,
 )
+from backend.services.lazy_import import lazy_module
+
+pdfplumber = lazy_module("pdfplumber")
 
 _D = Decimal
 

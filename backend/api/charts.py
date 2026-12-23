@@ -33,6 +33,36 @@ router = APIRouter(prefix="/charts", tags=["charts"])
 logger = logging.getLogger(__name__)
 
 
+# Every dividend total on this page: the same rows and the same four sums, whatever they are
+# grouped by, so two charts of one year can never disagree.
+_GROSS = func.sum(Transaction.gross_amount)
+_WITHHOLDING = func.sum(func.abs(Transaction.withholding_tax))
+_DIVIDEND_SUMS = (
+    _GROSS.label("gross"),
+    _WITHHOLDING.label("withholding"),
+    func.sum(Transaction.net_amount_eur).label("net"),
+    func.count().label("count"),
+)
+
+
+def _dividends(db: Session, user_id: int, fiscal_year: int | None, *columns):
+    """Query *columns* over the user's dividends, of one year or of all of them."""
+    q = db.query(*columns).join(Account).filter(
+        Account.user_id == user_id,
+        Transaction.type == TransactionType.DIVIDEND.value,
+    )
+    return q.filter(year_range(Transaction.trade_date, fiscal_year)) if fiscal_year else q
+
+
+def _sums_out(row) -> dict:
+    return {
+        "gross": str(row.gross or 0),
+        "withholding": str(row.withholding or 0),
+        "net": str(row.net or 0),
+        "count": row.count,
+    }
+
+
 @router.get("/dividends-by-country", response_model=list[DividendsByCountryOut])
 def dividends_by_country(
     db: DbSession,
@@ -40,29 +70,14 @@ def dividends_by_country(
     fiscal_year: int | None = None,
 ):
     """Dividends aggregated by country for donut chart."""
-    q = db.query(
-        func.coalesce(Transaction.country, "Desconocido").label("country"),
-        func.sum(Transaction.gross_amount).label("gross"),
-        func.sum(func.abs(Transaction.withholding_tax)).label("withholding"),
-        func.sum(Transaction.net_amount_eur).label("net"),
-        func.count().label("count"),
-    ).join(Account).filter(Account.user_id == user.id, Transaction.type == TransactionType.DIVIDEND.value)
-
-    if fiscal_year:
-        q = q.filter(year_range(Transaction.trade_date, fiscal_year))
-
-    rows = q.group_by("country").order_by(func.sum(Transaction.gross_amount).desc()).all()
-
-    return [
-        {
-            "country": r.country,
-            "gross": str(r.gross or 0),
-            "withholding": str(r.withholding or 0),
-            "net": str(r.net or 0),
-            "count": r.count,
-        }
-        for r in rows
-    ]
+    country = func.coalesce(Transaction.country, "Desconocido").label("country")
+    rows = (
+        _dividends(db, user.id, fiscal_year, country, *_DIVIDEND_SUMS)
+        .group_by("country")
+        .order_by(_GROSS.desc())
+        .all()
+    )
+    return [{"country": r.country, **_sums_out(r)} for r in rows]
 
 
 @router.get("/dividends-monthly", response_model=list[DividendsMonthlyOut])
@@ -72,29 +87,14 @@ def dividends_monthly(
     fiscal_year: int | None = None,
 ):
     """Monthly dividend income for bar chart."""
-    q = db.query(
-        year_month_str(Transaction.trade_date).label("month"),
-        func.sum(Transaction.gross_amount).label("gross"),
-        func.sum(func.abs(Transaction.withholding_tax)).label("withholding"),
-        func.sum(Transaction.net_amount_eur).label("net"),
-        func.count().label("count"),
-    ).join(Account).filter(Account.user_id == user.id, Transaction.type == TransactionType.DIVIDEND.value)
-
-    if fiscal_year:
-        q = q.filter(year_range(Transaction.trade_date, fiscal_year))
-
-    rows = q.group_by("month").order_by("month").all()
-
-    return [
-        {
-            "month": r.month,
-            "gross": str(r.gross or 0),
-            "withholding": str(r.withholding or 0),
-            "net": str(r.net or 0),
-            "count": r.count,
-        }
-        for r in rows
-    ]
+    month = year_month_str(Transaction.trade_date).label("month")
+    rows = (
+        _dividends(db, user.id, fiscal_year, month, *_DIVIDEND_SUMS)
+        .group_by("month")
+        .order_by("month")
+        .all()
+    )
+    return [{"month": r.month, **_sums_out(r)} for r in rows]
 
 
 @router.get("/top-dividend-payers", response_model=list[TopDividendPayerOut])
@@ -105,37 +105,23 @@ def top_dividend_payers(
     limit: Annotated[int, Query(le=50)] = 10,
 ):
     """Top N dividend-paying companies."""
-    q = db.query(
-        Transaction.isin,
-        func.min(Transaction.name).label("name"),
-        func.max(Transaction.country).label("country"),
-        func.sum(Transaction.gross_amount).label("gross"),
-        func.sum(func.abs(Transaction.withholding_tax)).label("withholding"),
-        func.sum(Transaction.net_amount_eur).label("net"),
-        func.count().label("count"),
-    ).join(Account).filter(Account.user_id == user.id, Transaction.type == TransactionType.DIVIDEND.value)
-
-    if fiscal_year:
-        q = q.filter(year_range(Transaction.trade_date, fiscal_year))
-
     rows = (
-        q.group_by(Transaction.isin)
-        .order_by(func.sum(Transaction.gross_amount).desc())
+        _dividends(
+            db,
+            user.id,
+            fiscal_year,
+            Transaction.isin,
+            func.min(Transaction.name).label("name"),
+            func.max(Transaction.country).label("country"),
+            *_DIVIDEND_SUMS,
+        )
+        .group_by(Transaction.isin)
+        .order_by(_GROSS.desc())
         .limit(limit)
         .all()
     )
-
     return [
-        {
-            "isin": r.isin,
-            "name": r.name,
-            "country": r.country,
-            "gross": str(r.gross or 0),
-            "withholding": str(r.withholding or 0),
-            "net": str(r.net or 0),
-            "count": r.count,
-        }
-        for r in rows
+        {"isin": r.isin, "name": r.name, "country": r.country, **_sums_out(r)} for r in rows
     ]
 
 
@@ -165,12 +151,14 @@ def capital_gains_breakdown(
 
     rows = q.group_by(TaxLot.isin).order_by(func.sum(TaxLot.realized_pl_eur)).all()
 
-    # Build ISIN → name map from transactions
+    # ISIN → name, from this user's own ledger: broker spellings differ, and another
+    # user's are neither ours to read nor stable between two loads.
     isins = [r.isin for r in rows]
     name_rows = (
-        db.query(Transaction.isin, Transaction.name)
-        .filter(Transaction.isin.in_(isins))
-        .distinct()
+        db.query(Transaction.isin, func.min(Transaction.name).label("name"))
+        .join(Account)
+        .filter(Account.user_id == user.id, Transaction.isin.in_(isins))
+        .group_by(Transaction.isin)
         .all()
     )
     name_map = {r.isin: r.name for r in name_rows}
@@ -361,19 +349,21 @@ def dividend_yield(
     - yield_on_value: dividends / current_holding_value * 100
     """
     # Get dividend totals by ISIN (group only by ISIN to merge broker name variants)
-    div_q = db.query(
-        Transaction.isin,
-        func.max(Transaction.name).label("name"),
-        func.max(Transaction.country).label("country"),
-        func.max(Transaction.ticker).label("ticker"),
-        func.sum(Transaction.gross_amount).label("total_dividends"),
-        func.count().label("payment_count"),
-    ).join(Account).filter(Account.user_id == user.id, Transaction.type == TransactionType.DIVIDEND.value)
-
-    if fiscal_year:
-        div_q = div_q.filter(year_range(Transaction.trade_date, fiscal_year))
-
-    div_rows = div_q.group_by(Transaction.isin).all()
+    div_rows = (
+        _dividends(
+            db,
+            user.id,
+            fiscal_year,
+            Transaction.isin,
+            func.max(Transaction.name).label("name"),
+            func.max(Transaction.country).label("country"),
+            func.max(Transaction.ticker).label("ticker"),
+            _GROSS.label("total_dividends"),
+            func.count().label("payment_count"),
+        )
+        .group_by(Transaction.isin)
+        .all()
+    )
 
     # Collect ISINs with dividends
     div_isins = [d.isin for d in div_rows if d.isin]
@@ -458,23 +448,14 @@ def withholdings_by_country(
     fiscal_year: int | None = None,
 ):
     """Withholding tax breakdown by country for double taxation analysis."""
-    q = db.query(
-        func.coalesce(Transaction.country, "Desconocido").label("country"),
-        func.sum(Transaction.gross_amount).label("gross"),
-        func.sum(func.abs(Transaction.withholding_tax)).label("withholding"),
-        func.sum(Transaction.net_amount_eur).label("net"),
-    ).join(Account).filter(
-        Account.user_id == user.id,
-        Transaction.type == TransactionType.DIVIDEND.value,
-        Transaction.withholding_tax != 0,
+    country = func.coalesce(Transaction.country, "Desconocido").label("country")
+    rows = (
+        _dividends(db, user.id, fiscal_year, country, *_DIVIDEND_SUMS)
+        .filter(Transaction.withholding_tax != 0)
+        .group_by("country")
+        .order_by(_WITHHOLDING.desc())
+        .all()
     )
-
-    if fiscal_year:
-        q = q.filter(year_range(Transaction.trade_date, fiscal_year))
-
-    rows = q.group_by("country").order_by(
-        func.sum(func.abs(Transaction.withholding_tax)).desc()
-    ).all()
 
     out = []
     for r in rows:
@@ -527,30 +508,17 @@ def _best_display_name(names: list[str]) -> str:
 @router.get("/dividends-by-company-yearly", response_model=list[CompanyDividendsYearlyOut])
 def dividends_by_company_yearly(db: DbSession, user: CurrentUser):
     """Dividends per company per year for multi-year timeline chart."""
+    year = year_str(Transaction.trade_date)
     rows = (
-        db.query(
-            Transaction.isin,
-            year_str(Transaction.trade_date).label("year"),
-            func.sum(Transaction.gross_amount).label("gross"),
-        )
-        .join(Account)
-        .filter(
-            Account.user_id == user.id,
-            Transaction.type == TransactionType.DIVIDEND.value,
-            Transaction.isin.isnot(None),
-        )
-        .group_by(Transaction.isin, year_str(Transaction.trade_date))
+        _dividends(db, user.id, None, Transaction.isin, year.label("year"), _GROSS.label("gross"))
+        .filter(Transaction.isin.isnot(None))
+        .group_by(Transaction.isin, year)
         .all()
     )
 
     name_rows = (
-        db.query(Transaction.isin, Transaction.name)
-        .join(Account)
-        .filter(
-            Account.user_id == user.id,
-            Transaction.type == TransactionType.DIVIDEND.value,
-            Transaction.isin.isnot(None),
-        )
+        _dividends(db, user.id, None, Transaction.isin, Transaction.name)
+        .filter(Transaction.isin.isnot(None))
         .distinct()
         .all()
     )

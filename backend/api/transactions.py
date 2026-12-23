@@ -6,6 +6,7 @@ from decimal import Decimal
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func
+from sqlalchemy.orm import contains_eager
 
 from backend.api.auth import CurrentUser
 from backend.api.schemas import (
@@ -112,8 +113,11 @@ def capital_gains(db: DbSession, user: CurrentUser, fiscal_year: int | None = No
     """List realized capital gains/losses from FIFO lots."""
     q = (
         db.query(TaxLot)
-        .join(Transaction, TaxLot.buy_tx_id == Transaction.id)
-        .join(Account)
+        .join(TaxLot.buy_tx)
+        .join(Transaction.account)
+        # The join already reads the purchase: load it from there, or `lot.buy_tx`
+        # below is one query per lot (422 for 420 sales, on the dashboard's first paint).
+        .options(contains_eager(TaxLot.buy_tx))
         .filter(Account.user_id == user.id, TaxLot.sell_tx_id.isnot(None))
     )
 

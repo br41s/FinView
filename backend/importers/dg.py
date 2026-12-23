@@ -12,8 +12,6 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-import pdfplumber
-
 from backend.importers.base import (
     ISIN_RE,
     DGAnnualReport,
@@ -26,6 +24,9 @@ from backend.importers.base import (
     parse_eur_decimal,
 )
 from backend.services.transaction_amounts import trade_net_amount
+from backend.services.lazy_import import lazy_module
+
+pdfplumber = lazy_module("pdfplumber")
 
 # ── Number / date helpers ──────────────────────────────────────────────
 

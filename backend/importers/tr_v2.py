@@ -29,8 +29,6 @@ from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-import pdfplumber
-
 from backend.importers.base import (
     ParsedCapitalGain,
     ParsedCasilla,
@@ -43,6 +41,9 @@ from backend.importers.base import (
     parse_dmy,
     parse_eur_decimal,
 )
+from backend.services.lazy_import import lazy_module
+
+pdfplumber = lazy_module("pdfplumber")
 
 # ---------------------------------------------------------------------------
 # Low-level parsers

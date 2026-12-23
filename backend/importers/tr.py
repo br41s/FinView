@@ -14,13 +14,13 @@ Sections parsed:
 - IX:   Pre-calculated Modelo 714 casillas
 """
 
+from __future__ import annotations
+
 import re
 from collections import defaultdict, deque
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-
-import pdfplumber
 
 from backend.importers.base import (
     ParsedCapitalGain,
@@ -32,6 +32,9 @@ from backend.importers.base import (
     TxType,
     parse_eur_decimal,
 )
+from backend.services.lazy_import import lazy_module
+
+pdfplumber = lazy_module("pdfplumber")
 
 # -- Number parsing (European format: 1.234,56) --
 
