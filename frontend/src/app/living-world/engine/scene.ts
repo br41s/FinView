@@ -26,7 +26,7 @@ import { createLighting } from "./lighting";
 import { createPost } from "./post";
 import { buildTown, ribbon, type Town } from "./props";
 import { toyShared } from "./toyMaterial";
-import { createSoundEngine, type SoundEngine } from "./audio";
+import { createSoundEngine } from "./audio";
 
 /**
  * The renderer. React owns controls and cards; everything that changes per frame lives

@@ -22,11 +22,13 @@ Outcome rule (per horizon):
 import logging
 from datetime import datetime, timedelta, timezone
 
-import yfinance as yf
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from backend.models import BacktestOutcome, BacktestSignal
+from backend.services.lazy_import import lazy_module
+
+yf = lazy_module("yfinance")
 
 logger = logging.getLogger(__name__)
 

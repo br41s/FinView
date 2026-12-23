@@ -10,13 +10,15 @@ import zipfile
 from datetime import date, datetime
 from xml.etree.ElementTree import iterparse
 
-import numpy as np
 import requests
-import yfinance as yf
-from bs4 import BeautifulSoup
 
 from backend.services import eurex_cache, ticker_map
 from backend.services.greeks_calculator import _norm_cdf, _norm_pdf
+from backend.services.lazy_import import lazy_module
+
+bs4 = lazy_module("bs4")
+np = lazy_module("numpy")
+yf = lazy_module("yfinance")
 
 logger = logging.getLogger(__name__)
 
@@ -176,7 +178,7 @@ def _get_eurex_rdf_url() -> str | None:
         r = requests.get(_EUREX_RDF_PAGE, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
         if r.status_code != 200:
             return None
-        soup = BeautifulSoup(r.text, "html.parser")
+        soup = bs4.BeautifulSoup(r.text, "html.parser")
         for a in soup.find_all("a"):
             href = a.get("href", "")
             if "RDF-File-XEUR" in href and href.endswith(".zip"):
@@ -673,7 +675,7 @@ def _fetch_meff_soup(ticker: str) -> tuple | None:
     resp = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
     if resp.status_code != 200:
         return None
-    soup = BeautifulSoup(resp.text, "html.parser")
+    soup = bs4.BeautifulSoup(resp.text, "html.parser")
     table = soup.find("table", id="tblOpciones")
     return (soup, [table]) if table else None
 

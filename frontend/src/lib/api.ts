@@ -346,6 +346,7 @@ function endDeadSession(): void {
   if (_endingSession || typeof window === "undefined") return;
   _endingSession = true;
   clearAuthToken();
+  invalidateCache(); // whoever signs in next in this tab must not see this user's data
   void signOut({ callbackUrl: "/login" });
 }
 
@@ -640,15 +641,15 @@ export const api = {
     withholding_eur: string;
   }) => {
     const data = await send("POST", "/fiscal/manual-income", body);
-    invalidateCache(`/fiscal/estimate/${body.fiscal_year}`);
+    invalidateCache("/fiscal/"); // the entry counts in the boxes and the yearly comparison too
     return data;
   },
-  deleteManualIncome: async (id: number, year: number) => {
+  deleteManualIncome: async (id: number) => {
     // `send` throws on a non-OK status: without that the request could 404 or
     // 500 and the UI would still report the entry as deleted, then show it
     // again on the next load.
     await send("DELETE", `/fiscal/manual-income/${id}`);
-    invalidateCache(`/fiscal/estimate/${year}`);
+    invalidateCache("/fiscal/");
   },
   savingsEstimate: (year: number) => fetchCached<SavingsEstimate>(`/fiscal/estimate/${year}`),
   exportSavingsEstimate: (year: number) =>
@@ -870,7 +871,12 @@ export const api = {
     analysis: (ticker: string) =>
       fetchJSON<ZcAnalysis>(`/zonas-clave/analysis/${encodeURIComponent(ticker)}`),
 
-    allAnalyses: () => fetchJSON<ZcAnalysis[]>("/zonas-clave/analysis"),
+    /**
+     * The latest analysis of every ticker, with an empty `price_history`: 20
+     * years of daily bars per ticker are only worth sending for the one on
+     * screen, and `analysis(ticker)` brings them.
+     */
+    allAnalyses: () => fetchJSON<ZcAnalysis[]>("/zonas-clave/analysis?history=false"),
 
     signals: (days = 7) =>
       fetchJSON<TechnicalSignal[]>(`/zonas-clave/signals${qs({ days })}`),

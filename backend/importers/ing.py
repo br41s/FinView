@@ -10,8 +10,6 @@ from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-import pdfplumber
-
 from backend.importers.base import (
     INGAnnualReport,
     ParsedPortfolioHolding,
@@ -21,6 +19,9 @@ from backend.importers.base import (
     parse_dmy,
     parse_eur_decimal,
 )
+from backend.services.lazy_import import lazy_module
+
+pdfplumber = lazy_module("pdfplumber")
 
 _D = Decimal
 _ESPAÑA = "España"

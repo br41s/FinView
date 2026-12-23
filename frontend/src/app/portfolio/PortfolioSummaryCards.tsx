@@ -11,17 +11,19 @@ import { fmt } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingDots } from "@/components/loading-dots";
 
-import type { Summary } from "./types";
+import type { PriceState, Summary } from "./types";
 
 interface PortfolioSummaryCardsProps {
   summary: Summary;
-  pricesLoaded: boolean;
+  priceState: PriceState;
 }
 
 // Totals are fail-closed upstream: a null `unrealized_pl` / `total_market_value`
 // means the backend refused to publish a partial figure, and the cards render
 // "—" plus the reason instead of a subtotal.
-export function PortfolioSummaryCards({ summary, pricesLoaded }: PortfolioSummaryCardsProps) {
+export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryCardsProps) {
+  // After a failed price load the totals are null, so the cards say "—" and why.
+  const settled = priceState !== "loading";
   const plKnown = summary.unrealized_pl != null;
   const plPositive = (summary.unrealized_pl ?? 0) >= 0;
   const plColor = !plKnown
@@ -41,7 +43,7 @@ export function PortfolioSummaryCards({ summary, pricesLoaded }: PortfolioSummar
           <Wallet className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          {pricesLoaded ? (
+          {settled ? (
             <>
               <div className="text-2xl font-bold fv-sensitive">
                 {summary.total_market_value != null ? `${fmt(summary.total_market_value)} €` : "—"}
@@ -65,14 +67,14 @@ export function PortfolioSummaryCards({ summary, pricesLoaded }: PortfolioSummar
           <CardTitle className="text-sm font-medium">
             Rentabilidad
           </CardTitle>
-          {pricesLoaded ? (
+          {settled ? (
             <PlIcon className={`h-4 w-4 ${plColor}`} />
           ) : (
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           )}
         </CardHeader>
         <CardContent>
-          {pricesLoaded ? (
+          {settled ? (
             <>
               <div className={`text-2xl font-bold fv-sensitive ${plColor}`}>
                 {plKnown && plPositive ? "+" : ""}

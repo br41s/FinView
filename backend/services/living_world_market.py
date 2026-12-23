@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections import defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
@@ -244,15 +245,20 @@ def _dividend_changes(db: Session, user_id: int, since: date) -> list[dict]:
         .filter(Transaction.type == TransactionType.DIVIDEND, Transaction.trade_date >= since)
         .all()
     )
+    if not recent:
+        return []
+    # One read for every payer's history: a query per dividend was 60 of this page's 87.
+    histories: dict[str, list[Transaction]] = defaultdict(list)
+    for t, _broker in (
+        _ledger(db, user_id)
+        .filter(Transaction.isin.in_({tx.isin for tx, _b in recent}))
+        .order_by(Transaction.trade_date, Transaction.id)
+    ):
+        histories[t.isin].append(t)
     out = []
+    lo, hi = DIVIDEND_COMPARE_DAYS
     for tx, _broker in recent:
-        history = [
-            t for t, _b in _ledger(db, user_id)
-            .filter(Transaction.isin == tx.isin)
-            .order_by(Transaction.trade_date, Transaction.id)
-            .all()
-        ]
-        lo, hi = DIVIDEND_COMPARE_DAYS
+        history = histories[tx.isin]
         earlier = [
             t for t in history
             if t.type == TransactionType.DIVIDEND

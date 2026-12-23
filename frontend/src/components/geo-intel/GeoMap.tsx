@@ -7,7 +7,7 @@ import {
   ZoomableGroup,
   Line,
 } from "react-simple-maps";
-import { anchorForSignal, type GeoSignal } from "@/lib/geo";
+import { anchorForSignal, DIRECTION_LABELS, type GeoSignal } from "@/lib/geo";
 
 // Two base resolutions: coarse 110m by default (tiny, fast first paint), crisp
 // 50m once zoomed in so country outlines don't look faceted. On top of that, at
@@ -295,7 +295,7 @@ export function GeoMap({
                       fill="color-mix(in srgb, var(--fv-ink) 60%, transparent)"
                       style={{ fontFamily: "var(--fv-font-jetbrains), monospace" }}
                     >
-                      {s.location} · risk {s.riskScore.toFixed(1)}
+                      {s.location} · riesgo {s.riskScore.toFixed(1)}
                     </text>
                   </g>
                 )}
@@ -306,11 +306,11 @@ export function GeoMap({
       </ComposableMap>
 
       <div className="pointer-events-none absolute bottom-4 left-4 flex items-center gap-4 rounded-md border border-foreground/14 bg-card/85 px-3 py-2 text-[11px] text-foreground shadow-[var(--fv-shadow-md)] backdrop-blur">
-        <LegendDot color={COLORS.bearish} label="Bearish" />
-        <LegendDot color={COLORS.bullish} label="Bullish" />
-        <LegendDot color={COLORS.neutral} label="Neutral" />
+        <LegendDot color={COLORS.bearish} label={DIRECTION_LABELS.bearish} />
+        <LegendDot color={COLORS.bullish} label={DIRECTION_LABELS.bullish} />
+        <LegendDot color={COLORS.neutral} label={DIRECTION_LABELS.neutral} />
         <span className="ml-2 font-mono text-[10px] text-foreground/60">
-          size = importance
+          tamaño = importancia
         </span>
       </div>
     </div>

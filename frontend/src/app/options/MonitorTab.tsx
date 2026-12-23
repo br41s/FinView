@@ -236,8 +236,8 @@ export function UnusualPanel({ unusual }: { unusual: Unusual[] }) {
                     </span>
                   </div>
                   <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
-                    <span>Vol <strong className="text-foreground">{u.volume.toLocaleString()}</strong></span>
-                    <span>OI <strong className="text-foreground">{u.open_interest.toLocaleString()}</strong></span>
+                    <span>Vol <strong className="text-foreground">{fmt(u.volume, 0)}</strong></span>
+                    <span>OI <strong className="text-foreground">{fmt(u.open_interest, 0)}</strong></span>
                     <span>Vol/OI <strong className="text-amber-600">{fmt(u.vol_oi_ratio, 1)}x</strong></span>
                     <span>IV <strong className="text-foreground">{u.implied_volatility ? `${fmt(Number(u.implied_volatility) * 100, 1)}%` : "—"}</strong></span>
                   </div>
@@ -267,8 +267,8 @@ export function UnusualPanel({ unusual }: { unusual: Unusual[] }) {
                     <TableCell><Badge variant={u.option_type === "CALL" ? "default" : "secondary"}>{u.option_type}</Badge></TableCell>
                     <TableCell>${fmt(u.strike)}</TableCell>
                     <TableCell>{u.expiration}</TableCell>
-                    <TableCell>{u.volume.toLocaleString()}</TableCell>
-                    <TableCell>{u.open_interest.toLocaleString()}</TableCell>
+                    <TableCell>{fmt(u.volume, 0)}</TableCell>
+                    <TableCell>{fmt(u.open_interest, 0)}</TableCell>
                     <TableCell className="font-medium text-amber-600">{fmt(u.vol_oi_ratio, 1)}x</TableCell>
                     <TableCell>{u.implied_volatility ? `${fmt(Number(u.implied_volatility) * 100, 1)}%` : "—"}</TableCell>
                   </TableRow>

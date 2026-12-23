@@ -11,11 +11,11 @@ Column layouts vary between years (e.g. 2024 has 10 dividend columns,
 2023/2025 have 14). We detect columns by header name, not index.
 """
 
+from __future__ import annotations
+
 from datetime import date, datetime
 from decimal import Decimal
 from pathlib import Path
-
-import openpyxl
 
 from backend.importers.base import (
     EToroAnnualReport,
@@ -24,6 +24,9 @@ from backend.importers.base import (
     TxType,
     country_from_isin,
 )
+from backend.services.lazy_import import lazy_module
+
+openpyxl = lazy_module("openpyxl")
 
 _D = Decimal
 

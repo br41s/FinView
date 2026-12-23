@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import {
   Activity,
   Bell,
@@ -16,9 +17,6 @@ import {
 import { api } from "@/lib/api";
 import { bestEffort } from "@/lib/bestEffort";
 
-import { AgentChat } from "./AgentChat";
-import { AnalysisTab } from "./AnalysisTab";
-import { BacktestTab } from "./BacktestTab";
 import { MonitorTab } from "./MonitorTab";
 import { OptionsStatsCards } from "./OptionsStatsCards";
 import { WatchlistTab } from "./WatchlistTab";
@@ -31,9 +29,24 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { IconTab } from "@/components/IconTab";
+import { LoadingDots } from "@/components/loading-dots";
 import { PageHeader } from "@/components/PageHeader";
 import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
 import { AiDisclaimer } from "@/components/AiDisclaimer";
+
+const TabLoading = () => <LoadingDots text="Cargando" className="py-10" />;
+
+// Tabs nobody sees on arrival are their own download (backtest brings recharts).
+const BacktestTab = dynamic(() => import("./BacktestTab").then((m) => m.BacktestTab), {
+  loading: TabLoading,
+});
+const AnalysisTab = dynamic(() => import("./AnalysisTab").then((m) => m.AnalysisTab), {
+  loading: TabLoading,
+});
+const AgentChat = dynamic(() => import("./AgentChat").then((m) => m.AgentChat), {
+  loading: TabLoading,
+});
 
 // ── Component ───────────────────────────────────────────────────────
 
@@ -155,6 +168,12 @@ export default function OptionsPage() {
     return alerts.filter((a) => a.ticker === ticker && !a.acknowledged);
   }
 
+  const agentTitle = agentStatus?.external_scheduler
+    ? "Gestionado por Cloud Scheduler"
+    : agentStatus?.running
+      ? "Parar actualización automática"
+      : "Activar actualización automática";
+
   return (
     <div className="space-y-6 p-6" data-privacy={privacy ? "true" : "false"}>
       <PageHeader
@@ -166,7 +185,7 @@ export default function OptionsPage() {
         onTogglePrivacy={togglePrivacy}
         actions={
           <>
-            <Button variant="outline" size="sm" onClick={handleRunCycle} disabled={running} title="Run Cycle">
+            <Button variant="outline" size="sm" onClick={handleRunCycle} disabled={running} title="Actualizar ahora" aria-label="Actualizar ahora">
               <RefreshCw className={`h-4 w-4 ${running ? "animate-spin" : ""}`} />
             </Button>
             <Button
@@ -174,7 +193,8 @@ export default function OptionsPage() {
               size="sm"
               onClick={options.toggleAgent}
               disabled={agentStatus?.external_scheduler}
-              title={agentStatus?.external_scheduler ? "Gestionado por Cloud Scheduler" : agentStatus?.running ? "Stop Auto" : "Auto"}
+              title={agentTitle}
+              aria-label={agentTitle}
             >
               {agentStatus?.running ? <Square className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
               {agentStatus?.external_scheduler && <span>Cloud Scheduler</span>}
@@ -198,31 +218,26 @@ export default function OptionsPage() {
       <Tabs value={activeTab} onValueChange={setActiveTab}>
         <div className="w-full overflow-x-auto">
         <TabsList className="w-full sm:w-auto">
-          <TabsTrigger value="watchlist">
-            <Eye className="h-4 w-4 sm:mr-1" />
-            <span className="hidden sm:inline">Watchlist</span>
-          </TabsTrigger>
-          <TabsTrigger value="monitor">
-            <Bell className="h-4 w-4 sm:mr-1" />
-            <span className="hidden sm:inline">Monitor</span>
+          <IconTab value="watchlist" label="Watchlist" icon={Eye} />
+          <IconTab value="monitor" label="Monitor" icon={Bell}>
             {unreadAlerts.length > 0 && (
               <Badge variant="destructive" className="ml-1 px-1.5 py-0.5 text-xs">
                 {unreadAlerts.length}
               </Badge>
             )}
-          </TabsTrigger>
-          <TabsTrigger value="backtest" onClick={() => { if (!backtest.stats) backtest.load(); }}>
-            <FlaskConical className="h-4 w-4 sm:mr-1" />
-            <span className="hidden sm:inline">Backtesting</span>
-          </TabsTrigger>
-          <TabsTrigger value="ia">
-            <Sparkles className="h-4 w-4 sm:mr-1" />
-            <span className="hidden sm:inline">IA</span>
-          </TabsTrigger>
+          </IconTab>
+          <IconTab
+            value="backtest"
+            label="Backtesting"
+            icon={FlaskConical}
+            onClick={() => {
+              if (!backtest.stats) backtest.load();
+            }}
+          />
+          <IconTab value="ia" label="IA" icon={Sparkles} />
         </TabsList>
         </div>
 
-        {/* ── Portfolio / Positions Tab ── */}
         {/* ── Watchlist Tab (portfolio positions + manually tracked tickers) ── */}
         <WatchlistTab
           loading={loadingOptions}
@@ -263,11 +278,11 @@ export default function OptionsPage() {
           onAckAlert={options.ackAlert}
           onAckAll={options.ackAll}
         />
+
         {/* ── Backtesting Tab ── */}
+        {activeTab === "backtest" && <BacktestTab backtest={backtest} />}
 
         {/* ── IA Tab (Análisis + Agente) ── */}
-        <BacktestTab backtest={backtest} />
-
         <TabsContent value="ia">
           <Tabs defaultValue="informe">
             <TabsList className="mb-4">

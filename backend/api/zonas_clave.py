@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import defer
 
 from backend.api.auth import CronKey, CurrentUser
 from backend.api.schemas import (
@@ -68,9 +69,10 @@ def _analyze_single(item_id: int, ticker: str) -> None:
 # ── Helpers ──────────────────────────────────────────────────────────
 
 
-def _parse_analysis(row: ZonasClaveAnalysis) -> ZonasClaveAnalysisOut:
+def _parse_analysis(row: ZonasClaveAnalysis, *, history: bool = True) -> ZonasClaveAnalysisOut:
     zones = [ZcZoneOut(**z) for z in json.loads(row.zones or "[]")]
-    history = json.loads(row.price_history or "[]")
+    # Reading the attribute is what loads the column when the query deferred it.
+    price_history = json.loads(row.price_history or "[]") if history else []
     return ZonasClaveAnalysisOut(
         id=row.id,
         watchlist_item_id=row.watchlist_item_id,
@@ -82,7 +84,7 @@ def _parse_analysis(row: ZonasClaveAnalysis) -> ZonasClaveAnalysisOut:
         macd_signal=row.macd_signal,
         macd_histogram=float(row.macd_histogram) if row.macd_histogram is not None else None,
         current_price=float(row.current_price) if row.current_price is not None else None,
-        price_history=history,
+        price_history=price_history,
     )
 
 
@@ -203,7 +205,14 @@ def get_analysis(ticker: str, db: DbSession, user: CurrentUser):
 
 
 @router.get("/analysis", response_model=list[ZonasClaveAnalysisOut])
-def list_analyses(db: DbSession, user: CurrentUser):
+def list_analyses(db: DbSession, user: CurrentUser, history: bool = True):
+    """The latest analysis of every ticker on the watchlist.
+
+    ``history=false`` leaves ``price_history`` empty and never reads it from the
+    database. It is 20 years of daily bars, about half a megabyte per ticker, and the
+    list only shows each ticker's trend: the page asks for one ticker's bars at a time
+    through ``/analysis/{ticker}``.
+    """
     item_ids_sq = (
         db.query(ZonasClaveWatchlistItem.id)
         .filter(ZonasClaveWatchlistItem.user_id == user.id)
@@ -215,12 +224,10 @@ def list_analyses(db: DbSession, user: CurrentUser):
         .group_by(ZonasClaveAnalysis.watchlist_item_id)
         .subquery()
     )
-    rows = (
-        db.query(ZonasClaveAnalysis)
-        .filter(ZonasClaveAnalysis.id.in_(latest_ids_sq))
-        .all()
-    )
-    return [_parse_analysis(row) for row in rows]
+    q = db.query(ZonasClaveAnalysis).filter(ZonasClaveAnalysis.id.in_(latest_ids_sq))
+    if not history:
+        q = q.options(defer(ZonasClaveAnalysis.price_history))
+    return [_parse_analysis(row, history=history) for row in q.all()]
 
 
 # ── Manual trigger ───────────────────────────────────────────────────

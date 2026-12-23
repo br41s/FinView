@@ -6,16 +6,19 @@ Pipeline per ticker:
   → store ZonasClaveAnalysis in DB
 """
 
+from __future__ import annotations
+
 import json
 import logging
 import time
 from datetime import datetime, timezone
 
-import numpy as np
-import pandas as pd
-import yfinance as yf
-
 from backend.services import yahoo_budget
+from backend.services.lazy_import import lazy_module
+
+np = lazy_module("numpy")
+pd = lazy_module("pandas")
+yf = lazy_module("yfinance")
 
 logger = logging.getLogger(__name__)
 

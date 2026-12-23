@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { Globe } from "lucide-react";
-import { GeoMap } from "./GeoMap";
 import { SignalPanel } from "./SignalPanel";
 import { FilterBar, CATEGORIES, type DirectionFilter } from "./FilterBar";
 import { MapLoading, MapEmpty, MapError } from "./MapStates";
@@ -8,10 +8,14 @@ import { formatAccuracyLine, macroRegimeBadge, type GeoAccuracy, type GeoSignal 
 import { geoHealth } from "@/lib/geoHealth";
 import { api, type GeoSchedulerStatus } from "@/lib/api";
 import { bestEffort } from "@/lib/bestEffort";
+import { fmtDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/PageHeader";
 import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
 import { AiDisclaimer, PastPerformanceNote } from "@/components/AiDisclaimer";
+
+// The map library is its own download; the header, filters and list come first.
+const GeoMap = dynamic(() => import("./GeoMap").then((m) => m.GeoMap), { loading: MapLoading });
 
 export function GeoIntelSection() {
   const { privacy, togglePrivacy } = usePrivacyToggle();
@@ -131,7 +135,7 @@ export function GeoIntelSection() {
     [filtered],
   );
   const lastSignal = monitor?.last_signal_at
-    ? new Date(monitor.last_signal_at).toLocaleString()
+    ? fmtDateTime(monitor.last_signal_at)
     : "—";
   // Recomputed on every poll (the status refetches on the same 60s tick), so a
   // pipeline that stops during the session shows up without a reload.
@@ -209,7 +213,7 @@ export function GeoIntelSection() {
         actions={
           <>
             <Button variant="outline" size="sm" onClick={runCycle} disabled={running}>
-              {running ? "Running…" : "Run cycle"}
+              {running ? "Actualizando…" : "Actualizar ahora"}
             </Button>
             <Button
               variant={monitor?.running ? "default" : "outline"}
@@ -220,14 +224,14 @@ export function GeoIntelSection() {
               {monitor?.external_scheduler
                 ? "Cloud Scheduler"
                 : monitor?.running
-                ? `Monitor ON · ${monitor.interval_minutes}m`
-                : "Start monitor"}
+                ? `Automático cada ${monitor.interval_minutes} min · parar`
+                : "Activar automático"}
             </Button>
-            <div className="flex items-center gap-4 font-mono text-[11px] text-muted-foreground lg:gap-6">
-              <Stat label="Active" value={String(active)} />
-              <Stat label="Tracked" value={String(filtered.length)} />
-              <Stat label="Regions" value={String(regions)} />
-              <Stat label="Last signal" value={lastSignal} />
+            <div className="flex flex-wrap items-center gap-4 font-mono text-[11px] text-muted-foreground lg:gap-6">
+              <Stat label="Activas" value={String(active)} />
+              <Stat label="En vista" value={String(filtered.length)} />
+              <Stat label="Regiones" value={String(regions)} />
+              <Stat label="Última señal" value={lastSignal} />
             </div>
           </>
         }

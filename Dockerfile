@@ -15,6 +15,9 @@ COPY requirements.txt ./
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
 COPY backend ./backend
+# PYTHONDONTWRITEBYTECODE stops Python caching bytecode at runtime, so without this every
+# cold start recompiles the whole backend. Hash-based and unchecked: no mtime to go stale.
+RUN python -m compileall -q --invalidation-mode unchecked-hash backend
 ENV PYTHONPATH=/app
 
 # Cloud Run injects PORT (defaults to 8080). uvicorn binds there.

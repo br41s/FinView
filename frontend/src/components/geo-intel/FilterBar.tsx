@@ -1,4 +1,4 @@
-import type { GeoSignal } from "@/lib/geo";
+import { CATEGORY_LABELS, DIRECTION_LABELS, type GeoSignal } from "@/lib/geo";
 
 export const CATEGORIES: GeoSignal["category"][] = [
   "earthquake",
@@ -22,7 +22,7 @@ type Props = {
 };
 
 const PILL_BASE =
-  "h-7 rounded-md border px-2.5 text-[11px] capitalize transition-colors";
+  "h-7 rounded-md border px-2.5 text-[11px] transition-colors";
 const PILL_OFF =
   "border-foreground/14 bg-transparent text-foreground/70 hover:bg-primary/6";
 const PILL_ON = "border-primary bg-primary/10 text-[var(--fv-ochre-dark)]";
@@ -56,7 +56,7 @@ export function FilterBar({
               onClick={() => toggleCategory(c)}
               className={`${PILL_BASE} ${on ? PILL_ON : PILL_OFF}`}
             >
-              {c}
+              {CATEGORY_LABELS[c]}
             </button>
           );
         })}
@@ -75,7 +75,7 @@ export function FilterBar({
               onClick={() => onDirectionChange(d)}
               className={`${PILL_BASE} ${on ? PILL_ON : PILL_OFF}`}
             >
-              {d}
+              {d === "all" ? "Todas" : DIRECTION_LABELS[d]}
             </button>
           );
         })}
@@ -101,7 +101,7 @@ export function FilterBar({
             }`}
           />
         </span>
-        Active only
+        Solo activas
       </button>
     </div>
   );

@@ -32,7 +32,7 @@ Legal and data-protection obligations are mapped in `docs/compliance/README.md`.
 | DB local | SQLite fallback |
 | Deploy | Vercel (frontend) · Google Cloud Run europe-west1 (backend) |
 | CI | Cloud Build trigger on push to backend/**, Dockerfile, pyproject.toml, cloudbuild.yaml |
-| Tests | pytest · 1863 collected (all pass with files/; 148 skip without real broker PDFs/CSVs, on CI and in a local worktree alike) · vitest · 415 frontend tests |
+| Tests | pytest · 1870 collected (all pass with files/; 148 skip without real broker PDFs/CSVs, on CI and in a local worktree alike) · vitest · 431 frontend tests |
 | Linter | ruff (line-length 100) · ESLint (`cd frontend && pnpm lint`, eslint-config-next) |
 
 ---
@@ -191,6 +191,9 @@ Never run pip install outside .venv. Never use npm — frontend uses pnpm.
 - Never `.catch(() => {})` in the frontend. Use `bestEffort("label")` from
   `src/lib/bestEffort.ts` — it still swallows, but logs, so a persistent failure is
   findable. `bestEffort.test.ts` fails if a bare swallow comes back.
+- Heavy libraries (yfinance, pandas, numpy, bs4, pdfplumber, openpyxl, aiohttp) load on first use through
+  `services/lazy_import.lazy_module`, not with a module-level import: Cloud Run scales to zero, so
+  every import at startup is paid by the first visitor. `test_startup_imports.py` fails if one returns.
 - options_scraper.py cache TTL (5 min) must not be removed — MEFF rate-limits scraping.
 - Premium spikes compare each contract with its own previous close, statelessly. No learned
   baseline: the old in-memory EMA had no expiration in its key and was rebuilt on every cold
@@ -248,10 +251,10 @@ Never run pip install outside .venv. Never use npm — frontend uses pnpm.
 
 ## Tests
 
-Backend: `pytest` — 1834 collected (all under `backend/tests/`). On the main machine, with
-the real broker files in `files/`, all 1834 pass in ~140s. Those files are not in the repo,
+Backend: `pytest` — 1870 collected (all under `backend/tests/`). On the main machine, with
+the real broker files in `files/`, all 1870 pass in ~140s. Those files are not in the repo,
 so where `files/` is absent — CI, and worktrees unless you symlink it — 148 skip and the
-remaining 1686 run in ~100s. It is one number again: until 2026-10-05 it was 159 on CI and
+remaining 1722 run in ~100s. It is one number again: until 2026-10-05 it was 159 on CI and
 127 in a worktree, and the 32 between them were `test_ing.py` (below). The geo suite is
 the largest block (`test_geo_*`): it pins the
 notify gate's reachability from the real rule catalogue, the scope-vs-breadth invariant, the
@@ -269,10 +272,10 @@ reported 127 skips here against 159 there. Gate on a path built from
 is — a fixture that calls `pytest.skip()`, not a module-level `pytestmark` that also takes
 the pure unit tests down with it.
 
-Frontend: `cd frontend && pnpm test` (vitest) — 400 tests over pure logic: `src/lib/`
-(`aiExposure`, `brokerSync`, `exposure`, `optionsWatchlistSync`, `optionsWatchlistRows`, `portfolioValues`, `apiError`, `bestEffort`,
+Frontend: `cd frontend && pnpm test` (vitest) — 431 tests over pure logic: `src/lib/`
+(`aiExposure`, `brokerSync`, `exposure`, `optionsWatchlistSync`, `optionsWatchlistRows`, `portfolioValues`, `positionsView`, `apiError`, `bestEffort`,
 `format`, `geoHealth`, `geo` — accuracy line, tradability hint, scope label, chained thesis, tier grouping, ladder badge)
-plus `src/app/blog/posts.test.ts`, `src/app/options/optionsData.test.ts` (the options
+plus `src/app/zonas-clave/zonas.test.ts` (scopes, search and analysis merging), `src/app/blog/posts.test.ts`, `src/app/options/optionsData.test.ts` (the options
 page's state reducer), `src/game/garden/` (the rules of the landing page's garden game) and
 `src/app/living-world/model/` (layout, scale, filters, priority, director, routes, API-row mapper, real-event mapper, event timing, event colours and scene signature of the Living World town, `towerSpec` and `siteLayout` the holding specs and where their parts stand, plus `traffic` lanes/junctions/car-following, `trainSchedule` and `pedestrians`) and `src/app/living-world/engine/` (`look.test.ts`: sky model, filler palettes, quality tiers; `towers.test.ts`: every holding building within its triangle budget, faces wound outwards; `fillers.test.ts`: the size rule; `rollingStock.test.ts`: triangle budgets of vehicles and pedestrians; `signs.test.ts`: the vertical blades on the main tower, nothing on the roof). **`vitest` must be installed**
 or `pnpm build` fails on `vitest.config.ts` even though the app itself compiles — run

@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy import func, or_
+from sqlalchemy import case, func, or_
 from sqlalchemy.orm import aliased
 
 from backend.api.auth import CurrentUser
@@ -400,28 +400,33 @@ def dashboard_stats(db: DbSession, user: CurrentUser, fiscal_year: int | None = 
     def _with_year(q):
         return q.filter(year_range(Transaction.trade_date, fiscal_year)) if fiscal_year else q
 
-    total_tx = _with_year(
-        db.query(func.count(Transaction.id)).join(Account).filter(Account.user_id == user.id)
-    ).scalar() or 0
-
-    div_total = _with_year(
-        db.query(func.coalesce(func.sum(Transaction.gross_amount), 0))
-        .join(Account)
-        .filter(Account.user_id == user.id, Transaction.type == TransactionType.DIVIDEND.value)
-    ).scalar() or Decimal("0")
-
-    def _sum_realized_pl(positive: bool) -> Decimal:
-        cond = TaxLot.realized_pl_eur > 0 if positive else TaxLot.realized_pl_eur < 0
-        q = (
-            db.query(func.coalesce(func.sum(TaxLot.realized_pl_eur), 0))
-            .join(Transaction, TaxLot.sell_tx_id == Transaction.id)
-            .join(Account)
-            .filter(Account.user_id == user.id, cond)
+    zero = Decimal("0")
+    total_tx, div_total = _with_year(
+        db.query(
+            func.count(Transaction.id),
+            func.sum(
+                case(
+                    (Transaction.type == TransactionType.DIVIDEND, Transaction.gross_amount),
+                    else_=zero,
+                )
+            ),
         )
-        return _with_year(q).scalar() or Decimal("0")
+        .join(Account)
+        .filter(Account.user_id == user.id)
+    ).one()
 
-    gains = _sum_realized_pl(positive=True)
-    losses = _sum_realized_pl(positive=False)
+    pl = TaxLot.realized_pl_eur
+    gains, losses = _with_year(
+        db.query(
+            func.sum(case((pl > 0, pl), else_=zero)),
+            func.sum(case((pl < 0, pl), else_=zero)),
+        )
+        .join(Transaction, TaxLot.sell_tx_id == Transaction.id)
+        .join(Account)
+        .filter(Account.user_id == user.id)
+    ).one()
+    # SUM over no rows is NULL.
+    div_total, gains, losses = div_total or zero, gains or zero, losses or zero
     # 0 reads as "all years" here, like _with_year above.
     fifo_cas = _fifo_casilla_deltas(_fifo_rows(db, user.id, fiscal_year or None))
     gains += fifo_cas.get(332, Decimal("0"))

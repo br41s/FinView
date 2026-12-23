@@ -16,12 +16,13 @@ import logging
 import threading
 import time
 
-import aiohttp
-
 from backend.config import settings
+from backend.services.lazy_import import lazy_module
 
 from .chokepoints import CHOKEPOINTS
 from .ingest.types import VesselSnapshot
+
+aiohttp = lazy_module("aiohttp")
 
 logger = logging.getLogger(__name__)
 

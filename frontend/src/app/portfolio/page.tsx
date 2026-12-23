@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, Suspense } from "react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Briefcase, TrendingUp } from "lucide-react";
 
@@ -14,23 +16,24 @@ import {
   Card,
   CardContent,
   CardDescription,
-  CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LoadingDots } from "@/components/loading-dots";
 import { PageHeader } from "@/components/PageHeader";
+import { cn } from "@/lib/utils";
 import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
 
-import { AiExposureCard } from "./AiExposureCard";
-import { ExposureCharts } from "./ExposureCharts";
 import { PortfolioSummaryCards } from "./PortfolioSummaryCards";
-import { PositionsMobileList } from "./PositionsMobileList";
-import { PositionsTable } from "./PositionsTable";
+import { PositionsCard } from "./PositionsCard";
 import type { Position } from "./types";
 import { usePortfolioData } from "./usePortfolioData";
 import { usePositionDetails } from "./usePositionDetails";
+
+// recharts only draws below the positions: its own download, after them.
+const ExposureCharts = dynamic(() => import("./ExposureCharts").then((m) => m.ExposureCharts));
+const AiExposureCard = dynamic(() => import("./AiExposureCard").then((m) => m.AiExposureCard));
 
 function PortfolioContent() {
   const router = useRouter();
@@ -70,7 +73,9 @@ function PortfolioContent() {
   // Called after the two badge effects on purpose: effects run in declaration
   // order, so this keeps the mount-time fetch order zonas → geo → portfolio
   // → OHLC exactly as it was when everything was inline.
-  const { positions, summary, loading, error, pricesLoaded, retry } = usePortfolioData();
+  const { positions, summary, loading, error, priceState, retry, retryPrices } =
+    usePortfolioData();
+  const pricesSettled = priceState !== "loading";
   const {
     expandedIsin,
     details,
@@ -104,18 +109,6 @@ function PortfolioContent() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center p-6">
-        <LoadingDots text="Cargando cartera" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return <ErrorState message={error} onRetry={retry} />;
-  }
-
   return (
     <div className="space-y-6 p-6" data-privacy={privacy ? "true" : "false"}>
       <PageHeader
@@ -126,41 +119,45 @@ function PortfolioContent() {
         privacy={privacy}
         onTogglePrivacy={togglePrivacy}
         actions={
-          <Button variant="outline" size="sm" onClick={() => router.push("/accounts")}>
+          <Link href="/accounts" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
             Cuentas
-          </Button>
+          </Link>
         }
       />
 
-      {/* Summary Cards */}
-      {summary && (
-        <PortfolioSummaryCards summary={summary} pricesLoaded={pricesLoaded} />
-      )}
-
-      {/* Positions Table */}
-      {positions.length === 0 ? (
-        <Card>
-          <CardContent className="flex flex-col items-center justify-center py-12">
-            <TrendingUp className="h-12 w-12 text-muted-foreground mb-4" />
-            <CardTitle className="mb-2">Sin posiciones abiertas</CardTitle>
-            <CardDescription>
-              Importa datos desde el dashboard o añade transacciones
-              manualmente.
-            </CardDescription>
-          </CardContent>
-        </Card>
+      {loading ? (
+        <div className="flex min-h-[50vh] items-center justify-center">
+          <LoadingDots text="Cargando cartera" />
+        </div>
+      ) : error ? (
+        <ErrorState message={error} onRetry={retry} />
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Posiciones ({positions.length})</CardTitle>
-            <CardDescription>
-              Pulsa en una posición para ver detalle y transacciones
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-0">
-            <PositionsTable
+        <>
+          {summary && (
+            <PortfolioSummaryCards summary={summary} priceState={priceState} />
+          )}
+
+          {positions.length === 0 ? (
+            <Card>
+              <CardContent className="flex flex-col items-center justify-center py-12">
+                <TrendingUp className="h-12 w-12 text-muted-foreground mb-4" />
+                <CardTitle className="mb-2">Sin posiciones abiertas</CardTitle>
+                <CardDescription>
+                  Importa los informes de tu bróker para ver aquí tus posiciones.
+                </CardDescription>
+                <Link
+                  href="/dashboard?view=importar"
+                  className={buttonVariants({ size: "sm", className: "mt-4" })}
+                >
+                  Importar datos
+                </Link>
+              </CardContent>
+            </Card>
+          ) : (
+            <PositionsCard
               positions={positions}
-              pricesLoaded={pricesLoaded}
+              priceState={priceState}
+              onRetryPrices={retryPrices}
               expandedIsin={expandedIsin}
               details={details}
               loadingDetail={loadingDetail}
@@ -173,33 +170,16 @@ function PortfolioContent() {
               chartScope={chartScope}
               setChartScope={setChartScope}
             />
+          )}
 
-            {/* Mobile: stacked cards instead of a horizontally-scrolling table */}
-            <PositionsMobileList
-              positions={positions}
-              pricesLoaded={pricesLoaded}
-              expandedIsin={expandedIsin}
-              details={details}
-              loadingDetail={loadingDetail}
-              onExpand={handleExpand}
-              geoByTicker={geoByTicker}
-              zcWatchlist={zcWatchlist}
-              zcAdding={zcAdding}
-              onAddToZonas={handleAddToZonas}
-              ohlcByIsin={ohlcByIsin}
-              chartScope={chartScope}
-              setChartScope={setChartScope}
-            />
-          </CardContent>
-        </Card>
-      )}
-
-      {positions.length > 0 && <ExposureCharts ready={pricesLoaded} />}
-      {positions.length > 0 && <AiExposureCard ready={pricesLoaded} />}
-      {positions.length > 0 && (
-        <footer>
-          <AiDisclaimer />
-        </footer>
+          {positions.length > 0 && <ExposureCharts ready={pricesSettled} />}
+          {positions.length > 0 && <AiExposureCard ready={pricesSettled} />}
+          {positions.length > 0 && (
+            <footer>
+              <AiDisclaimer />
+            </footer>
+          )}
+        </>
       )}
     </div>
   );

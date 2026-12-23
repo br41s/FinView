@@ -6,7 +6,8 @@ import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { api, type TickerAnalysis, type OhlcBar } from "@/lib/api";
 import { bestEffort } from "@/lib/bestEffort";
 import { fmt, fmtPct } from "@/lib/format";
-import { PriceChart, type PriceLine } from "@/components/charts/PriceChart";
+import { LazyPriceChart } from "@/components/charts/LazyPriceChart";
+import type { PriceLine } from "@/components/charts/PriceChart";
 import { CHART_SCOPES, SCOPE_PARAMS, type ChartScope } from "@/lib/chartMarkers";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -268,7 +269,7 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
               </button>
             ))}
           </div>
-          <PriceChart data={ohlc} priceLines={priceLines} height={280} />
+          <LazyPriceChart data={ohlc} priceLines={priceLines} height={280} />
         </div>
       )}
 
@@ -326,10 +327,10 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
                 {rows.map((r) => (
                   <tr key={r.strike} className="border-t">
                     <td className="px-2 py-1 text-emerald-600">{fmt(r.call?.lastPrice ?? null)}</td>
-                    <td className="px-2 py-1 text-muted-foreground">{r.call?.volume?.toLocaleString() ?? "—"}</td>
+                    <td className="px-2 py-1 text-muted-foreground">{fmt(r.call?.volume, 0)}</td>
                     <td className="px-2 py-1 text-center font-medium">{fmt(r.strike)}</td>
                     <td className="px-2 py-1 text-red-600">{fmt(r.put?.lastPrice ?? null)}</td>
-                    <td className="px-2 py-1 text-muted-foreground">{r.put?.volume?.toLocaleString() ?? "—"}</td>
+                    <td className="px-2 py-1 text-muted-foreground">{fmt(r.put?.volume, 0)}</td>
                   </tr>
                 ))}
               </tbody>

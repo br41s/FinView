@@ -9,6 +9,7 @@
 import type { OhlcBar } from "@/lib/api";
 import type { ChartScope } from "@/lib/chartMarkers";
 import type { GeoSignal } from "@/lib/geo";
+import type { PositionSort, PositionSortKey } from "@/lib/positionsView";
 
 export interface Position {
   isin: string;
@@ -25,6 +26,9 @@ export interface Position {
   unrealized_pl_pct: number | null;
   weight_pct: number | null;
 }
+
+/** Live prices arrive after the positions, or not at all. */
+export type PriceState = "loading" | "ready" | "failed";
 
 export interface Summary {
   total_positions: number;
@@ -103,7 +107,9 @@ export const TX_COLORS: Record<string, string> = {
  */
 export interface PositionsListProps {
   positions: Position[];
-  pricesLoaded: boolean;
+  priceState: PriceState;
+  sort: PositionSort | null;
+  onSort: (key: PositionSortKey) => void;
   expandedIsin: string | null;
   details: Map<string, PositionDetail>;
   loadingDetail: string | null;

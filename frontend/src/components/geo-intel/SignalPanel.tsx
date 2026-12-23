@@ -2,6 +2,8 @@ import { Fragment, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Check, ExternalLink, Target } from "lucide-react";
 import {
+  CATEGORY_LABELS,
+  DIRECTION_LABELS,
   groupByTier,
   scopeLabel,
   thesisSegments,
@@ -138,12 +140,12 @@ function formatRegistered(iso: string) {
 function relTime(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
   const m = Math.round(diff / 60000);
-  if (m < 1) return "just now";
-  if (m < 60) return `${m}m ago`;
+  if (m < 1) return "ahora";
+  if (m < 60) return `hace ${m} min`;
   const h = Math.round(m / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return `hace ${h} h`;
   const d = Math.round(h / 24);
-  return `${d}d ago`;
+  return `hace ${d} d`;
 }
 
 type Props = {
@@ -191,13 +193,13 @@ function ListView({
     <>
       <div className="border-b border-foreground/14 px-5 py-4">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-foreground/50">
-          Signals
+          Señales
         </p>
         <h2
           className="mt-0.5 text-lg text-foreground"
           style={{ fontFamily: "var(--fv-font-fraunces), serif", fontWeight: 500 }}
         >
-          Live feed
+          En directo
         </h2>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
@@ -206,7 +208,7 @@ function ListView({
         ) : sorted.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
             <p className="text-[12px] text-foreground/60">
-              No signals match the current filters.
+              Ninguna señal coincide con los filtros.
             </p>
           </div>
         ) : (
@@ -228,7 +230,7 @@ function ListView({
               onClick={() => onSelect(s)}
               className="block w-full border-b border-foreground/8 px-5 py-3 text-left transition-colors"
               style={{
-                borderLeft: `2px solid ${accent === "transparent" ? "transparent" : accent + "55"}`,
+                borderLeft: `2px solid ${accent === "transparent" ? "transparent" : tint(accent, 33)}`,
                 backgroundColor: isHover ? "color-mix(in srgb, var(--fv-ochre) 5%, transparent)" : "transparent",
               }}
             >
@@ -266,10 +268,10 @@ function ListView({
 
 function DirChip({ dir }: { dir: GeoSignal["direction"] }) {
   const color = DIR_COLORS[dir];
-  const label = dir === "bullish" ? "BULL" : dir === "bearish" ? "BEAR" : "NEUT";
+  const label = DIRECTION_LABELS[dir];
   return (
     <span
-      className="rounded-sm px-1.5 py-[1px] text-[9px] tracking-wider"
+      className="rounded-sm px-1.5 py-[1px] text-[9px] uppercase tracking-wider"
       style={{
         fontFamily: "var(--fv-font-jetbrains), monospace",
         color,
@@ -309,7 +311,7 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
           className="inline-flex items-center gap-1.5 text-[11px] text-foreground/60 transition-colors hover:text-foreground"
         >
           <ArrowLeft size={12} />
-          Back to feed
+          Volver a la lista
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5">
@@ -320,23 +322,23 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
           {signal.headline}
         </h2>
         <p className="mt-2 text-[12px] text-foreground/60">
-          <span className="capitalize">{signal.category}</span> · {signal.location}
+          {CATEGORY_LABELS[signal.category]} · {signal.location}
         </p>
 
         <div className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-md border border-foreground/14 bg-foreground/8">
-          <Stat label="Importance" value={String(signal.importance)} />
-          <Stat label="Confidence" value={`${Math.round(signal.confidence * 100)}%`} />
-          <Stat label="Risk" value={`${signal.riskScore.toFixed(1)} / 10`} />
+          <Stat label="Importancia" value={String(signal.importance)} />
+          <Stat label="Confianza" value={`${Math.round(signal.confidence * 100)}%`} />
+          <Stat label="Riesgo" value={`${signal.riskScore.toFixed(1)} / 10`} />
           <Stat
-            label="Direction"
-            value={signal.direction.toUpperCase()}
+            label="Dirección"
+            value={DIRECTION_LABELS[signal.direction]}
             valueColor={DIR_COLORS[signal.direction]}
           />
         </div>
 
         <div className="mt-6">
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-foreground/50">
-            Why this was triggered
+            Por qué ha saltado
           </p>
 
           <div className="mt-2 rounded-md border border-foreground/12 bg-primary/5 px-3 py-2.5">
@@ -399,7 +401,7 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
             </div>
           ) : signal.rules.length === 0 ? (
             <p className="mt-2.5 text-[12px] text-foreground/50">
-              No specific rule matched — scored on base event severity.
+              Ninguna regla concreta coincide: se puntúa por la gravedad del evento.
             </p>
           ) : (
             <div className="mt-2.5 flex flex-col gap-2.5">
@@ -471,7 +473,7 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
 
         <div className="mt-6">
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-foreground/50">
-            Affected tickers
+            Activos relacionados
           </p>
           {/* Grouped by how wide each instrument is: a company tied to one
               country, one country's market, then what no single country owns —
@@ -480,7 +482,7 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
               advise. */}
           <div className="mt-2 space-y-2.5">
             {signal.tickers.length === 0 ? (
-              <span className="text-[12px] text-foreground/50">None tagged</span>
+              <span className="text-[12px] text-foreground/50">Ninguno</span>
             ) : (
               groupByTier(signal.tickers, signal.ladder).map((group) => {
                 const badge = tierStateBadge(group.step);
@@ -590,7 +592,7 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
 
         <div className="mt-6">
           <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-foreground/50">
-            Checkpoints
+            Comprobaciones
           </p>
           <div className="mt-4 relative">
             <div className="absolute left-0 right-0 top-[7px] h-px bg-foreground/14" />
@@ -610,7 +612,7 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
                   ? "pendiente"
                   : c.outcome === "NEUTRAL"
                   ? `${c.score == null ? "sin movimiento medible" : "sin veredicto (empate)"}${c.detail ? ` — ${c.detail}` : ""}`
-                  : `${c.score != null ? Math.round(c.score) + "% correct" : "sin movimiento medible"}${c.detail ? ` — ${c.detail}` : ""}`;
+                  : `${c.score != null ? Math.round(c.score) + "% acierto" : "sin movimiento medible"}${c.detail ? ` — ${c.detail}` : ""}`;
                 return (
                   <div key={c.horizon} className="flex flex-col items-center gap-2" title={title}>
                     <span
@@ -642,8 +644,8 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
               return (
                 <p className="mt-3 text-[11px] text-foreground/50">
                   {lastEvaluated
-                    ? `${checkpointLabel(lastEvaluated.horizon)}: ${lastEvaluated.outcome === "NEUTRAL" || lastEvaluated.score == null ? "sin movimiento medible" : Math.round(lastEvaluated.score) + "% correct"}${lastEvaluated.detail ? ` — ${lastEvaluated.detail}` : ""}`
-                    : "Outcome tracking pending — checkpoints fill in as the signal ages."}
+                    ? `${checkpointLabel(lastEvaluated.horizon)}: ${lastEvaluated.outcome === "NEUTRAL" || lastEvaluated.score == null ? "sin movimiento medible" : Math.round(lastEvaluated.score) + "% acierto"}${lastEvaluated.detail ? ` — ${lastEvaluated.detail}` : ""}`
+                    : "Resultado pendiente: las comprobaciones se rellenan con el paso de los días."}
                 </p>
               );
             })()}

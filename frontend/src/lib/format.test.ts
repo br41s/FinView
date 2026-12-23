@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { fmt, fmtCompact, fmtDateTime, fmtPct } from "./format";
+import { fmt, fmtCompact, fmtDateTime, fmtPct, formatEur } from "./format";
 
 describe("fmt", () => {
   it("formats with es-ES separators and fixed decimals", () => {
-    expect(fmt(1234.5)).toBe("1234,50");
+    expect(fmt(1234.5)).toBe("1.234,50");
     expect(fmt(1234567.891, 1)).toBe("1.234.567,9");
     expect(fmt(87.844, 0)).toBe("88");
   });
@@ -14,6 +14,12 @@ describe("fmt", () => {
     expect(fmt(null)).toBe("—");
     expect(fmt(undefined)).toBe("—");
     expect(fmt("abc")).toBe("—");
+  });
+});
+
+describe("formatEur", () => {
+  it("groups thousands from four digits up", () => {
+    expect(formatEur("9568.55").replace(/\s/g, " ")).toBe("9.568,55 €");
   });
 });
 

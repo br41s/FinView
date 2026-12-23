@@ -16,7 +16,7 @@ export function MapEmpty() {
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-3 text-foreground/60">
       <CompassGlyph />
-      <p className="text-[13px]">No signals in view</p>
+      <p className="text-[13px]">No hay señales con estos filtros</p>
     </div>
   );
 }
@@ -25,16 +25,16 @@ export function MapError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="flex h-full w-full items-center justify-center p-6">
       <div className="max-w-xs rounded-xl border border-foreground/14 bg-card px-5 py-4 text-center shadow-[var(--fv-shadow-md)]">
-        <p className="text-[13px] text-foreground">Couldn&apos;t load signals</p>
+        <p className="text-[13px] text-foreground">No se pudieron cargar las señales</p>
         <p className="mt-1 text-[11px] text-foreground/60">
-          The feed didn&apos;t respond. You can try again.
+          El servidor no ha respondido. Puedes volver a intentarlo.
         </p>
         <button
           type="button"
           onClick={onRetry}
           className="mt-3 inline-flex h-7 items-center rounded-md border border-primary bg-transparent px-3 text-[11px] text-primary transition-colors hover:bg-primary/8"
         >
-          Retry
+          Reintentar
         </button>
       </div>
     </div>
