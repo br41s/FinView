@@ -311,10 +311,12 @@ def cron_run(db: DbSession):
     on the output.
     """
     from backend.models import User
+    from backend.services.options_retention import prune_options
     from backend.services.reference_data_maintenance import (
         run_reference_data_maintenance,
     )
     from backend.services.zonas_clave_analyzer import run_analysis_for_user
+    from backend.services.zonas_clave_retention import prune_analyses
 
     # This job runs once each market day, so reference refreshes stay out of the
     # 10/15-minute cycles and cannot form a costly retry loop.
@@ -334,12 +336,24 @@ def cron_run(db: DbSession):
         signals += result.get("signals", 0)
         alerts += result.get("alerts", 0)
 
+    # The options history is pruned here too: this is the job that runs once a day.
+    pruned = {}
+    for name, prune in (("zonas", prune_analyses), ("options", prune_options)):
+        try:
+            pruned[name] = prune(db)
+        except Exception:
+            # Tomorrow's run removes whatever this one could not; the analyses are done.
+            logger.exception("%s retention failed — non-fatal", name)
+            db.rollback()
+            pruned[name] = None
+
     return {
         "status": "done",
         "users": len(user_ids),
         "analyzed": analyzed,
         "signals": signals,
         "alerts": alerts,
+        "pruned": pruned,
     }
 
 
@@ -405,16 +419,16 @@ def scheduler_status(db: DbSession, user: CurrentUser):
         .filter(ZonasClaveWatchlistItem.user_id == user.id)
         .count()
     )
-    latest_analysis = (
-        db.query(ZonasClaveAnalysis)
+    # Only the date: the row carries 20 years of bars.
+    last_run = (
+        db.query(func.max(ZonasClaveAnalysis.timestamp))
         .join(ZonasClaveWatchlistItem)
         .filter(ZonasClaveWatchlistItem.user_id == user.id)
-        .order_by(ZonasClaveAnalysis.timestamp.desc())
-        .first()
+        .scalar()
     )
     return ZonasClaveSchedulerStatus(
         running=is_running(user.id),
         external_scheduler=settings.request_scoped_runtime,
-        last_run=latest_analysis.timestamp if latest_analysis else None,
+        last_run=last_run,
         total_items=total,
     )

@@ -23,6 +23,13 @@ All notable changes to FinView are documented here.
 - **Cartera: buscador y orden por columnas**, y aviso con reintento cuando fallan los precios.
 - Páginas propias de «no encontrada» y de error.
 
+- **Limpieza diaria de Zonas Clave**: al terminar el ciclo se vacía el histórico de precios de los
+  análisis sustituidos hace más de 7 días y se borran los de más de 90. El último análisis de cada
+  valor no se toca nunca.
+- **Limpieza diaria del historial de opciones**: el detalle de contratos se borra a los 7 días, las
+  alertas y la actividad inusual a los 90, y las métricas de cada captura (volatilidad implícita,
+  skew, put/call) al año.
+
 #### Fixed
 - Un ingreso manual actualiza también las casillas y la comparativa, no solo la estimación.
 - Una sesión caducada borra los datos guardados en la pestaña.

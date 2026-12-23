@@ -87,6 +87,12 @@ Third instance of the same rule as geo and options: `zonas_clave_scheduler.py`
 This was latent until Slice 4: before the analysis emitted signals, a missed
 cycle cost nothing because nobody was waiting on the output.
 
+### Retention — the cron ends by pruning
+`zonas_clave_retention.prune_analyses` runs at the end of `/cron`: replaced analyses lose
+`price_history` after 7 days (the next one repeats those bars) and are deleted after 90. A
+ticker's newest analysis is never touched, whatever its age. Everything that reads this table
+reads the newest row per ticker; a feature that needs older bars must change the retention first.
+
 ### Pipeline per ticker
 `fetch_history (20y daily) → zone_window (trailing 10y) → detect_pivots → cluster_pivots → compute_zone_strength → RSI → MACD → MAs → trend_bias → store ZonasClaveAnalysis → emit technical signals`
 
