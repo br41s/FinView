@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { Eye, EyeOff, CreditCard, LogOut } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { clearAuthToken, invalidateCache } from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -27,15 +28,14 @@ export function HeaderActions({ privacy, onTogglePrivacy }: HeaderActionsProps) 
         {privacy ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
       </Button>
       <ThemeToggle />
-      <Button
-        variant="ghost"
-        size="icon"
-        onClick={() => window.location.assign(new URL("/billing", window.location.origin))}
+      <Link
+        href="/billing"
+        className={buttonVariants({ variant: "ghost", size: "icon" })}
         title="Facturación"
         aria-label="Facturación"
       >
         <CreditCard className="h-4 w-4" />
-      </Button>
+      </Link>
       <Button
         variant="ghost"
         size="icon"

@@ -370,6 +370,23 @@ export function thesisSegments(thesis: string): string[] {
     .filter(Boolean);
 }
 
+/** What the page calls each event type and direction. */
+export const CATEGORY_LABELS: Record<GeoSignal["category"], string> = {
+  earthquake: "Terremotos",
+  cyclone: "Ciclones",
+  fire: "Incendios",
+  volcano: "Volcanes",
+  conflict: "Conflictos",
+  maritime: "Marítimo",
+  weather: "Clima",
+};
+
+export const DIRECTION_LABELS: Record<GeoSignal["direction"], string> = {
+  bullish: "Alcista",
+  bearish: "Bajista",
+  neutral: "Neutral",
+};
+
 export const MARKET_ANCHORS: Record<
   string,
   { lng: number; lat: number; label: string }

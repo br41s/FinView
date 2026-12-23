@@ -7,7 +7,7 @@ import {
   CHART_SCOPES,
   type ChartScope,
 } from "@/lib/chartMarkers";
-import { PriceChart } from "@/components/charts/PriceChart";
+import { LazyPriceChart } from "@/components/charts/LazyPriceChart";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -172,7 +172,7 @@ export function PositionDetailPanel({
                 ))}
               </div>
             </div>
-            <PriceChart
+            <LazyPriceChart
               data={bars}
               markers={alignMarkersToBars(
                 executionMarkers([

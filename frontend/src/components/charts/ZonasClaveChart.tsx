@@ -1,6 +1,7 @@
 "use client";
 
-import { PriceChart, type PriceLine } from "@/components/charts/PriceChart";
+import { LazyPriceChart } from "@/components/charts/LazyPriceChart";
+import type { PriceLine } from "@/components/charts/PriceChart";
 import type { ZcPricePoint, ZcZone } from "@/lib/api";
 
 // Thin wrapper: maps support/resistance zones to PriceChart price-lines.
@@ -15,5 +16,5 @@ export function ZonasClaveChart({
     title: z.level.toFixed(2),
   }));
 
-  return <PriceChart data={data} priceLines={priceLines} />;
+  return <LazyPriceChart data={data} priceLines={priceLines} />;
 }

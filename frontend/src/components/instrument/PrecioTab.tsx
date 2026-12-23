@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { api, type OhlcBar } from "@/lib/api";
-import { PriceChart } from "@/components/charts/PriceChart";
+import { LazyPriceChart } from "@/components/charts/LazyPriceChart";
 import { CHART_SCOPES, SCOPE_PARAMS, type ChartScope } from "@/lib/chartMarkers";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -60,7 +60,7 @@ export function PrecioTab({ symbol }: { symbol: string }) {
           </button>
         ))}
       </div>
-      <PriceChart data={bars} height={360} />
+      <LazyPriceChart data={bars} height={360} />
     </div>
   );
 }

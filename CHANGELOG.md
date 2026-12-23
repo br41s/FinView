@@ -4,6 +4,31 @@ All notable changes to FinView are documented here.
 
 ## [Unreleased]
 
+### Velocidad, estructura y usabilidad — 2026-12-23
+
+#### Changed
+- **Las páginas descargan bastante menos código al abrirse** (gzip): Opciones 448 → 281 KB, Cartera
+  434 → 270, Dashboard 420 → 271, Ideas 356 → 268, Zonas Clave 316 → 265. Los gráficos, el mapa y
+  las pestañas que no se ven al entrar se cargan aparte.
+- **Zonas Clave ya no baja el histórico de 20 años de todos los valores**, solo el del abierto
+  (`GET /zonas-clave/analysis?history=false`; sin el parámetro la respuesta es la de siempre).
+- **Menos consultas a la base de datos**: ganancias de capital hacía una por venta y Mundo vivo una
+  por valor; ahora son fijas. Las librerías pesadas se cargan al usarse, no al arrancar.
+- El dashboard y Zonas Clave se dividen en hooks y vistas; la tabla y la lista móvil de Cartera
+  comparten sus piezas.
+- Menú con nombres (también en móvil), Ideas en español e importes de cuatro cifras con punto de
+  millar (9.568,55 €).
+
+#### Added
+- **Cartera: buscador y orden por columnas**, y aviso con reintento cuando fallan los precios.
+- Páginas propias de «no encontrada» y de error.
+
+#### Fixed
+- Un ingreso manual actualiza también las casillas y la comparativa, no solo la estimación.
+- Una sesión caducada borra los datos guardados en la pestaña.
+- El desglose de ganancias por valor leía los nombres de todos los usuarios; ahora solo los propios.
+- Zonas Clave avisa si no se puede añadir, quitar o analizar un valor, y si no hay precios.
+
 ### Watchlist: ordenación — 2026-12-16
 
 #### Added

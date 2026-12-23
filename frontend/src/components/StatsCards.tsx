@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import type { DashboardStats, WithholdingsByCountry } from "@/lib/types";
-import { formatEur, plColor } from "@/lib/format";
+import { fmt, formatEur, plColor } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
 
 const FISCAL_NOTES: Record<string, string> = {
@@ -146,7 +146,7 @@ export function StatsCards({
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <StatCard
           label="Transacciones"
-          value={stats.total_transactions.toString()}
+          value={fmt(stats.total_transactions, 0)}
           sensitive={false}
         />
         <StatCard
@@ -166,7 +166,7 @@ export function StatsCards({
     <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
       <StatCard
         label="Transacciones"
-        value={stats.total_transactions.toString()}
+        value={fmt(stats.total_transactions, 0)}
       />
       <StatCard
         label="Dividendos brutos"

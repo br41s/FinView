@@ -34,6 +34,31 @@ next to the subtitle, and wrap downward; status lines go in `children`. Legal no
 (`AiDisclaimer`, `PastPerformanceNote` for a page-level hit rate) go in a `<footer>` at the
 end of the page, not in the header.
 
+`QuickNav` always shows section names where a tooltip cannot: under the icon on a phone (its own
+scrolling line) and beside it from `xl`. Page tabs use `components/IconTab.tsx`, which names the
+open tab on a phone. Everything that navigates is a `Link`, not a `router.push` button.
+
+## What a page may load up front
+
+recharts, lightweight-charts and react-simple-maps never go in a page's first download. Import a
+price chart as `LazyPriceChart`; put recharts views and tabs that are not the default behind
+`next/dynamic`. `app/error.tsx` is in every page's first load, so it imports no UI kit.
+
+## Dashboard page layout
+
+`app/dashboard/page.tsx` owns the tab, the country filter and which view renders.
+`useDashboardData.ts` owns the year and both loads (core, then secondary) and skips requests whose
+view cannot be open: boxes, gains and patrimonio without a year, company dividends with one.
+`ChartsView.tsx` is the default view (recharts), requested on mount alongside the data.
+
+## Zonas Clave page layout
+
+`page.tsx` composes `TickerList.tsx` and `AnalysisPanel.tsx`; `useZonasClave.ts` owns the list,
+analyses and mutations, `useOptionsLens.ts` the options toggle, `useChartData.ts` the bars, and
+`zonas.ts` the pure rules (tested). The listing is requested with `?history=false` because each
+ticker carries 20 years of bars (~0.5 MB); the open ticker's bars come from `/analysis/{ticker}`,
+and `mergeAnalyses` keeps them while the analysis id is the same.
+
 ## Failed enrichment fetches
 
 `bestEffort("label")` from `src/lib/bestEffort.ts`, never a bare `.catch(() => {})`.
@@ -81,8 +106,9 @@ the Zonas Clave / geo badge state and `handleAddToZonas`. Beside it: `types.ts`
 (response shapes, `TX_LABELS`/`TX_COLORS`, `PositionsListProps`),
 `PortfolioSummaryCards.tsx` (fail-closed totals render "—" plus the reason),
 `PositionDetailPanel.tsx` (the expanded row, shared by desktop and mobile),
-`PositionsTable.tsx` / `PositionsMobileList.tsx` (same `PositionsListProps`, no
-context), `usePortfolioData.ts` (two-phase load + retry) and `usePositionDetails.ts`
+`PositionsCard.tsx` (search, sort and the failed-prices notice; the rules are in
+`src/lib/positionsView.ts`), `PositionsTable.tsx` / `PositionsMobileList.tsx` (same
+`PositionsListProps`, no context; what both draw is in `positionCells.tsx`), `usePortfolioData.ts` (two-phase load + retry) and `usePositionDetails.ts`
 (expand state, detail cache, OHLC cache, chart scope), and `ExposureCharts.tsx` +
 `useExposure.ts` (sector/region bars from annual reports; loads once prices are in,
 then steps `POST /portfolio/exposure/refresh` while it makes progress — see

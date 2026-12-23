@@ -1,145 +1,94 @@
 "use client";
 
-import { Suspense, useEffect, useState, useCallback, useRef } from "react";
+import { Suspense, useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
-import { api } from "@/lib/api";
-import type {
-  DashboardStats,
-  Casilla,
-  DividendSummary,
-  CapitalGain,
-  CrossBrokerLot,
-  FIFOAdjustment,
-  OptionAssignment,
-  DividendsByCountry,
-  DividendsMonthly,
-  TopDividendPayer,
-  CapitalGainsBreakdown,
-  PatrimonioComposition,
-  DividendYield,
-  WithholdingsByCountry,
-  CompanyDividendsYearly,
-  YearlyMetrics,
-} from "@/lib/types";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { LoadingDots } from "@/components/loading-dots";
-import { FileUpload } from "@/components/FileUpload";
-import { IBKRConnection } from "@/components/IBKRConnection";
-import { ImportedFilesList } from "@/components/ImportedFilesList";
-import { StatsCards } from "@/components/StatsCards";
-import { CasillasTable } from "@/components/CasillasTable";
-import { DeclaracionView } from "@/components/DeclaracionView";
-import { DividendsTable } from "@/components/DividendsTable";
-import { CapitalGainsTable } from "@/components/CapitalGainsTable";
-import { DividendYieldTable } from "@/components/DividendYieldTable";
-import { YearlyComparisonView } from "@/components/YearlyComparisonView";
-import { DividendsByCountryChart } from "@/components/charts/DividendsByCountryChart";
-import { DividendsMonthlyChart } from "@/components/charts/DividendsMonthlyChart";
-import { TopPayersChart } from "@/components/charts/TopPayersChart";
-import { CapitalGainsChart } from "@/components/charts/CapitalGainsChart";
-import { PatrimonioChart } from "@/components/charts/PatrimonioChart";
-import { WithholdingsChart } from "@/components/charts/WithholdingsChart";
-import { GrossDividendsByCountryChart } from "@/components/charts/GrossDividendsByCountryChart";
-import { CompanyDividendsChart } from "@/components/charts/CompanyDividendsChart";
-import { PageHeader } from "@/components/PageHeader";
-import { TermsBanner } from "@/components/TermsBanner";
-import { Watchlist } from "@/components/Watchlist";
-import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
 import {
-  Upload as UploadIcon,
   BarChart3,
   Calculator,
-  TrendingUp,
+  CalendarRange,
   Coins,
-  Star,
   FileText,
   LineChart,
-  CalendarRange,
-  Info,
+  Star,
+  TrendingUp,
+  Upload as UploadIcon,
+  type LucideIcon,
 } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { formatEur } from "@/lib/format";
+
 import { ErrorState } from "@/components/ErrorState";
+import { IconTab } from "@/components/IconTab";
+import { PageHeader } from "@/components/PageHeader";
+import { TermsBanner } from "@/components/TermsBanner";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList } from "@/components/ui/tabs";
+import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
+import { bestEffort } from "@/lib/bestEffort";
 
-function DashboardSkeleton() {
-  return (
-    <div className="flex min-h-[60vh] items-center justify-center">
-      <LoadingDots text="Cargando datos fiscales" />
-    </div>
-  );
-}
+import { CountryBadge, DashboardSkeleton, EmptyState, IrpfSummary } from "./parts";
+import { useDashboardData } from "./useDashboardData";
 
-function EmptyState({
-  icon: Icon,
-  title,
-  description,
-}: Readonly<{
-  icon: React.ElementType;
-  title: string;
-  description: string;
-}>) {
-  return (
-    <div className="flex flex-col items-center justify-center py-20 text-center">
-      <div className="rounded-full bg-muted p-4 mb-4">
-        <Icon className="h-8 w-8 text-muted-foreground" />
-      </div>
-      <h3 className="text-lg font-medium mb-1">{title}</h3>
-      <p className="text-sm text-muted-foreground max-w-md">{description}</p>
-    </div>
-  );
-}
-
-// C3: compact IRPF summary card — shown above Casillas and Ganancias views
-const IRPF_BOXES = [
-  { n: 27,  label: "Intereses",        cls: "text-blue-500"    },
-  { n: 29,  label: "Dividendos",       cls: "text-green-500"   },
-  { n: 332, label: "Ganancias capital", cls: "text-emerald-500" },
-  { n: 337, label: "Pérdidas capital",  cls: "text-red-500"     },
-] as const;
-
-function IrpfSummary({ casillas }: Readonly<{ casillas: Casilla[] }>) {
-  if (casillas.length === 0) return null;
-  const get = (n: number) => casillas.find((c) => c.casilla === n);
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 mb-2">
-      {IRPF_BOXES.map(({ n, label, cls }) => {
-        const c = get(n);
-        return (
-          <Card key={n}>
-            <CardHeader className="pb-1 pt-3 px-4">
-              <CardTitle className="text-xs text-muted-foreground">
-                Casilla {n} · {label}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="px-4 pb-3">
-              <p className={`text-base font-bold tabular-nums ${cls}`}>
-                {c ? formatEur(c.amount_eur) : "—"}
-              </p>
-            </CardContent>
-          </Card>
-        );
-      })}
-    </div>
-  );
-}
+// Each view is its own download. The charts one (recharts) is the default, so
+// it is requested on mount, alongside the data, rather than after it.
+const importChartsView = () => import("./ChartsView");
+const ChartsView = dynamic(() => importChartsView().then((m) => m.ChartsView), {
+  loading: DashboardSkeleton,
+});
+const ImportView = dynamic(() => import("./ImportView").then((m) => m.ImportView), {
+  loading: DashboardSkeleton,
+});
+const Watchlist = dynamic(() => import("@/components/Watchlist").then((m) => m.Watchlist), {
+  loading: DashboardSkeleton,
+});
+const DividendYieldTable = dynamic(
+  () => import("@/components/DividendYieldTable").then((m) => m.DividendYieldTable),
+  { loading: DashboardSkeleton },
+);
+const DividendsTable = dynamic(
+  () => import("@/components/DividendsTable").then((m) => m.DividendsTable),
+  { loading: DashboardSkeleton },
+);
+const CasillasTable = dynamic(
+  () => import("@/components/CasillasTable").then((m) => m.CasillasTable),
+  { loading: DashboardSkeleton },
+);
+const CapitalGainsTable = dynamic(
+  () => import("@/components/CapitalGainsTable").then((m) => m.CapitalGainsTable),
+  { loading: DashboardSkeleton },
+);
+const DeclaracionView = dynamic(
+  () => import("@/components/DeclaracionView").then((m) => m.DeclaracionView),
+  { loading: DashboardSkeleton },
+);
+const YearlyComparisonView = dynamic(
+  () => import("@/components/YearlyComparisonView").then((m) => m.YearlyComparisonView),
+  { loading: DashboardSkeleton },
+);
 
 type View =
   | "graficas"
   | "watchlist"
   | "rendimiento"
-  | "casillas"
-  | "declaracion"
   | "dividendos"
+  | "casillas"
   | "ganancias"
+  | "declaracion"
   | "comparativa"
   | "importar";
+
+/** `fiscal` views need a year; they are hidden for "Todos los años". */
+const VIEWS: { value: View; label: string; icon: LucideIcon; fiscal?: true }[] = [
+  { value: "graficas", label: "Dashboard", icon: BarChart3 },
+  { value: "watchlist", label: "Watchlist", icon: Star },
+  { value: "rendimiento", label: "Rendimiento", icon: TrendingUp },
+  { value: "dividendos", label: "Dividendos", icon: Coins },
+  { value: "casillas", label: "Casillas", icon: FileText, fiscal: true },
+  { value: "ganancias", label: "Ganancias", icon: LineChart, fiscal: true },
+  { value: "declaracion", label: "Mi declaración", icon: Calculator, fiscal: true },
+  { value: "comparativa", label: "Comparativa", icon: CalendarRange },
+  { value: "importar", label: "Importar", icon: UploadIcon },
+];
+const FISCAL_VIEWS = new Set(VIEWS.filter((v) => v.fiscal).map((v) => v.value));
 
 export default function Home() {
   // useSearchParams (in DashboardContent) requires a Suspense boundary at build
@@ -153,166 +102,22 @@ export default function Home() {
 
 function DashboardContent() {
   const searchParams = useSearchParams();
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [casillas, setCasillas] = useState<Casilla[]>([]);
-  const [dividends, setDividends] = useState<DividendSummary[]>([]);
-  const [gains, setGains] = useState<CapitalGain[]>([]);
+  const { privacy, togglePrivacy } = usePrivacyToggle();
+  const { year, selectYear, reload, core, secondary, loading, secondaryLoading, error } =
+    useDashboardData();
   const [view, setView] = useState<View>("graficas");
-  const [loading, setLoading] = useState(true);
-  // Secondary data (slow yfinance yield, yearly comparison, year-only fiscal
-  // tables) streams in after first paint — it must not block the dashboard.
-  const [secondaryLoading, setSecondaryLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [importRefreshKey, setImportRefreshKey] = useState(0);
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
-  // Country filter, stamped with the year it was set for so it can be cleared
-  // when the year changes (see the render-time adjustment below).
+  // Country filter, stamped with the year it was set for: changing the year
+  // drops it.
   const [countryFilter, setCountryFilter] = useState<{
     year: number | null;
     country: string | null;
   }>({ year: null, country: null });
-
-  // Chart data
-  const [divByCountry, setDivByCountry] = useState<DividendsByCountry[]>([]);
-  const [divMonthly, setDivMonthly] = useState<DividendsMonthly[]>([]);
-  const [topPayers, setTopPayers] = useState<TopDividendPayer[]>([]);
-  const [gainsBreakdown, setGainsBreakdown] = useState<CapitalGainsBreakdown[]>(
-    [],
-  );
-  const [patrimonio, setPatrimonio] = useState<PatrimonioComposition[]>([]);
-  const [dividendYield, setDividendYield] = useState<DividendYield[]>([]);
-  const [withholdings, setWithholdings] = useState<WithholdingsByCountry[]>([]);
-  const [companyDividends, setCompanyDividends] = useState<
-    CompanyDividendsYearly[]
-  >([]);
-  const [crossBrokerLots, setCrossBrokerLots] = useState<CrossBrokerLot[]>([]);
-  const [fifoAdjustments, setFifoAdjustments] = useState<FIFOAdjustment[]>([]);
-  const [optionAssignments, setOptionAssignments] = useState<
-    OptionAssignment[]
-  >([]);
-  const [yearlyComparison, setYearlyComparison] = useState<YearlyMetrics[]>([]);
-
-  const { privacy, togglePrivacy } = usePrivacyToggle();
-
-  // Guards against stale responses: a rapid year switch can leave an older
-  // (slow) request in flight; only the latest load is allowed to set state.
-  const loadSeq = useRef(0);
-
-  // Fetches only. The sync resets that precede a load (`loading`, `error`,
-  // the year-only tables) live in `beginLoad` and are called by the handlers
-  // that start one; the mount/year-change effect below needs none of them
-  // because the year handlers already applied them.
-  const loadData = useCallback((year?: number | null) => {
-    const seq = ++loadSeq.current;
-    const isCurrent = () => seq === loadSeq.current;
-    const y = year ?? undefined;
-
-    // Fire-and-forget: warm price cache in background so portfolio/options load fast
-    api.portfolio.warmPrices();
-
-    // ── Secondary data ────────────────────────────────────────────────
-    // Slow (dividend-yield hits yfinance) or view-specific data. Streamed in
-    // so it never blocks the main dashboard's first paint; a single failure
-    // degrades only its own view instead of breaking the whole page.
-    const set = <T,>(setter: (v: T) => void) => (v: T) => {
-      if (isCurrent()) setter(v);
-    };
-    const secondary: Promise<unknown>[] = [
-      (api.charts.dividendYield(y) as Promise<DividendYield[]>)
-        .then(set(setDividendYield))
-        .catch((e) => console.error("dividend-yield:", e)),
-      api.yearlyComparison()
-        .then((d) => set(setYearlyComparison)(d.years))
-        .catch((e) => console.error("yearly-comparison:", e)),
-    ];
-    if (y) {
-      secondary.push(
-        (api.crossBrokerLots(y) as Promise<CrossBrokerLot[]>)
-          .then(set(setCrossBrokerLots))
-          .catch((e) => console.error("cross-broker-lots:", e)),
-        (api.fifoAdjustments(y) as Promise<FIFOAdjustment[]>)
-          .then(set(setFifoAdjustments))
-          .catch((e) => console.error("fifo-adjustments:", e)),
-        (api.optionAssignments(y) as Promise<OptionAssignment[]>)
-          .then(set(setOptionAssignments))
-          .catch((e) => console.error("option-assignments:", e)),
-      );
-    }
-    void Promise.allSettled(secondary).then(() => {
-      if (isCurrent()) setSecondaryLoading(false);
-    });
-
-    // ── Core + dashboard charts ───────────────────────────────────────
-    // All fast SQL aggregations, fired together in a single round-trip group.
-    // This is everything the default (gráficas) view needs, so first paint
-    // waits only on these — not on the slow yfinance call above.
-    return Promise.all([
-      api.dashboard(y) as Promise<DashboardStats>,
-      api.casillas(y) as Promise<Casilla[]>,
-      api.dividends(y) as Promise<DividendSummary[]>,
-      api.capitalGains(y) as Promise<CapitalGain[]>,
-      api.charts.dividendsByCountry(y) as Promise<DividendsByCountry[]>,
-      api.charts.dividendsMonthly(y) as Promise<DividendsMonthly[]>,
-      api.charts.topDividendPayers(y) as Promise<TopDividendPayer[]>,
-      api.charts.capitalGainsBreakdown(y) as Promise<CapitalGainsBreakdown[]>,
-      api.charts.patrimonioComposition(y) as Promise<PatrimonioComposition[]>,
-      api.charts.withholdingsByCountry(y) as Promise<WithholdingsByCountry[]>,
-      api.charts.dividendsByCompanyYearly() as Promise<
-        CompanyDividendsYearly[]
-      >,
-    ])
-      .then(
-        ([dashData, casData, divData, gainsData, divC, divM, topP, gainsB, patrim, withh, compDiv]) => {
-          if (!isCurrent()) return;
-          setStats(dashData);
-          setCasillas(casData);
-          setDividends(divData);
-          setGains(gainsData);
-          setDivByCountry(divC);
-          setDivMonthly(divM);
-          setTopPayers(topP);
-          setGainsBreakdown(gainsB);
-          setPatrimonio(patrim);
-          setWithholdings(withh);
-          setCompanyDividends(compDiv);
-        },
-      )
-      .catch((e) => {
-        console.error("Error loading data:", e);
-        if (isCurrent())
-          setError("No se pudieron cargar los datos del dashboard. Comprueba tu conexión e inténtalo de nuevo.");
-      })
-      .finally(() => {
-        if (isCurrent()) setLoading(false);
-      });
-  }, []);
-
-  function beginLoad(year: number | null) {
-    setLoading(true);
-    setSecondaryLoading(true);
-    setError(null);
-    if (year === null) {
-      // Year-only fiscal tables have nothing to show for "Todos los años".
-      setCrossBrokerLots([]);
-      setFifoAdjustments([]);
-      setOptionAssignments([]);
-    }
-  }
-
-  function selectYear(year: number | null) {
-    if (year === selectedYear) return;
-    beginLoad(year);
-    setSelectedYear(year);
-  }
-
-  function reload() {
-    beginLoad(selectedYear);
-    loadData(selectedYear);
-  }
+  const country = countryFilter.year === year ? countryFilter.country : null;
+  const setCountry = (next: string | null) => setCountryFilter({ year, country: next });
 
   useEffect(() => {
-    loadData(selectedYear);
-  }, [loadData, selectedYear]);
+    importChartsView().catch(bestEffort("dashboard charts preload"));
+  }, []);
 
   // N2: navigate to ?view=importar from QuickNav or external link.
   // Search param (not hash): useSearchParams re-renders on router.push even when
@@ -329,30 +134,145 @@ function DashboardContent() {
     }
   }, [searchParams]);
 
-  const showFiscal = selectedYear !== null;
-
-  // Reset to non-fiscal view when switching to "Todos los años" — adjusted
+  // Reset to a non-fiscal view when switching to "Todos los años" — adjusted
   // during render so the fiscal tab is never painted without a year.
-  if (
-    !showFiscal &&
-    (view === "casillas" || view === "ganancias" || view === "declaracion")
-  ) {
-    setView("graficas");
+  if (year === null && FISCAL_VIEWS.has(view)) setView("graficas");
+
+  // `core` keeps the previous data while another year loads or after a failed
+  // switch; only the matching, error-free data may be shown.
+  const data = !error && core && core.stats.total_transactions > 0 ? core : null;
+  const fiscalYears = core?.stats.fiscal_years ?? [];
+  const ownsItsData = view === "importar" || view === "watchlist";
+
+  function renderView() {
+    if (view === "importar") return <ImportView onChanged={reload} />;
+    if (view === "watchlist") return <Watchlist />;
+    if (!data) return null;
+
+    switch (view) {
+      case "graficas":
+        return (
+          <ChartsView
+            data={data}
+            year={year}
+            country={country}
+            onCountryChange={setCountry}
+            onShowDividends={() => setView("dividendos")}
+          />
+        );
+      case "rendimiento":
+        if (secondary.dividendYield.length > 0)
+          return <DividendYieldTable data={secondary.dividendYield} />;
+        if (secondaryLoading) return <DashboardSkeleton />;
+        return (
+          <EmptyState
+            icon={TrendingUp}
+            title="Sin datos de rendimiento"
+            description="Importa datos con dividendos para ver el rendimiento de tu cartera."
+          />
+        );
+      case "dividendos":
+        if (data.dividends.length === 0)
+          return (
+            <EmptyState
+              icon={Coins}
+              title="Sin dividendos"
+              description="No se encontraron dividendos para el periodo seleccionado."
+            />
+          );
+        return (
+          <>
+            {country && (
+              <div className="flex items-center gap-2 mb-4 text-sm">
+                <span className="text-muted-foreground">País:</span>
+                <CountryBadge country={country} onClear={() => setCountry(null)} />
+              </div>
+            )}
+            <DividendsTable
+              dividends={
+                country ? data.dividends.filter((d) => d.country === country) : data.dividends
+              }
+              dividendYield={secondary.dividendYield}
+            />
+          </>
+        );
+      case "casillas":
+        if (data.casillas.length === 0)
+          return (
+            <EmptyState
+              icon={FileText}
+              title="Sin casillas fiscales"
+              description="Selecciona un año fiscal con datos importados para ver las casillas."
+            />
+          );
+        return (
+          <>
+            <IrpfSummary casillas={data.casillas} />
+            <CasillasTable
+              casillas={data.casillas}
+              dividendsByCountry={data.divByCountry}
+              fiscalYear={year}
+            />
+          </>
+        );
+      case "ganancias":
+        if (data.gains.length === 0)
+          return (
+            <EmptyState
+              icon={LineChart}
+              title="Sin ganancias de capital"
+              description="No se encontraron operaciones de compra/venta para el periodo seleccionado."
+            />
+          );
+        return (
+          <>
+            <IrpfSummary casillas={data.casillas} />
+            <CapitalGainsTable
+              gains={data.gains}
+              crossBrokerLots={secondary.crossBrokerLots}
+              fifoAdjustments={secondary.fifoAdjustments}
+              optionAssignments={secondary.optionAssignments}
+            />
+          </>
+        );
+      case "declaracion":
+        return year !== null && <DeclaracionView fiscalYear={year} />;
+      case "comparativa":
+        if (secondary.yearlyComparison.length > 0)
+          return (
+            <YearlyComparisonView
+              data={secondary.yearlyComparison}
+              onYearSelect={(y) => {
+                selectYear(y);
+                setView("graficas");
+              }}
+            />
+          );
+        if (secondaryLoading) return <DashboardSkeleton />;
+        return (
+          <EmptyState
+            icon={CalendarRange}
+            title="Sin datos para comparar"
+            description="Importa datos de varios años fiscales para ver la comparativa anual."
+          />
+        );
+    }
   }
 
-  // Clear the country filter when the year changes.
-  if (countryFilter.country !== null && countryFilter.year !== selectedYear) {
-    setCountryFilter({ year: selectedYear, country: null });
+  function renderContent() {
+    if (ownsItsData) return renderView();
+    if (loading) return <DashboardSkeleton />;
+    if (error) return <ErrorState message={error} onRetry={reload} />;
+    if (!data)
+      return (
+        <EmptyState
+          icon={UploadIcon}
+          title="No hay datos importados"
+          description="Sube un informe de Trade Republic, DEGIRO, IBKR, ING, BBVA o eToro para empezar."
+        />
+      );
+    return renderView();
   }
-  const filterCountry = countryFilter.country;
-  const setFilterCountry = (country: string | null) =>
-    setCountryFilter({ year: selectedYear, country });
-
-  // !error: after a failed year-switch `stats` keeps the previous year's data;
-  // without this guard the stale charts would render under the ErrorState.
-  const hasData = !error && stats && stats.total_transactions > 0;
-
-  const fiscalYears = stats?.fiscal_years ?? [];
 
   return (
     <div className="space-y-6 p-3 sm:p-6">
@@ -367,11 +287,11 @@ function DashboardContent() {
           fiscalYears.length > 0 && (
             <select
               aria-label="Seleccionar año fiscal"
-              value={selectedYear ?? ""}
+              value={year ?? ""}
               onChange={(e) => selectYear(e.target.value ? Number(e.target.value) : null)}
               className="h-9 rounded-md border border-input bg-background px-3 text-sm text-foreground ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <option value="">Años</option>
+              <option value="">Todos los años</option>
               {fiscalYears.map((y) => (
                 <option key={y} value={y}>
                   {y}
@@ -382,290 +302,26 @@ function DashboardContent() {
         }
       />
 
-      {/* View tabs — same pattern as /options */}
       <Tabs value={view} onValueChange={(v) => setView(v as View)}>
         <div className="w-full overflow-x-auto">
           <TabsList className="w-full sm:w-auto">
-            <TabsTrigger value="graficas" aria-label="Dashboard">
-              <BarChart3 className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Dashboard</span>
-            </TabsTrigger>
-            <TabsTrigger value="watchlist" aria-label="Watchlist">
-              <Star className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Watchlist</span>
-            </TabsTrigger>
-            <TabsTrigger value="rendimiento" aria-label="Rendimiento">
-              <TrendingUp className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Rendimiento</span>
-            </TabsTrigger>
-            <TabsTrigger value="dividendos" aria-label="Dividendos">
-              <Coins className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Dividendos</span>
-              {hasData && !loading && dividends.length > 0 && (
-                <Badge
-                  variant="secondary"
-                  className="ml-1 px-1.5 py-0.5 text-xs tabular-nums"
-                >
-                  {dividends.length}
-                </Badge>
-              )}
-            </TabsTrigger>
-            {showFiscal && (
-              <>
-                <TabsTrigger value="casillas" aria-label="Casillas fiscales">
-                  <FileText className="h-4 w-4 sm:mr-1" />
-                  <span className="hidden sm:inline">Casillas</span>
-                </TabsTrigger>
-                <TabsTrigger value="ganancias" aria-label="Ganancias de capital">
-                  <LineChart className="h-4 w-4 sm:mr-1" />
-                  <span className="hidden sm:inline">Ganancias</span>
-                </TabsTrigger>
-                <TabsTrigger value="declaracion" aria-label="Mi declaración">
-                  <Calculator className="h-4 w-4 sm:mr-1" />
-                  <span className="hidden sm:inline">Mi declaración</span>
-                </TabsTrigger>
-              </>
-            )}
-            <TabsTrigger value="comparativa" aria-label="Comparativa anual">
-              <CalendarRange className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Comparativa</span>
-            </TabsTrigger>
-            <TabsTrigger value="importar" aria-label="Importar datos">
-              <UploadIcon className="h-4 w-4 sm:mr-1" />
-              <span className="hidden sm:inline">Importar</span>
-            </TabsTrigger>
+            {VIEWS.filter((v) => !v.fiscal || year !== null).map((v) => (
+              <IconTab key={v.value} value={v.value} label={v.label} icon={v.icon}>
+                {v.value === "dividendos" && data && !loading && data.dividends.length > 0 && (
+                  <Badge variant="secondary" className="ml-1 px-1.5 py-0.5 text-xs tabular-nums">
+                    {data.dividends.length}
+                  </Badge>
+                )}
+              </IconTab>
+            ))}
           </TabsList>
         </div>
       </Tabs>
 
-      {/* Content */}
       <main data-privacy={privacy ? "true" : "false"}>
-          <TermsBanner />
-          {/* Import view */}
-          {view === "importar" && (
-            <div className="max-w-3xl mx-auto space-y-6">
-              <IBKRConnection
-                onSynced={() => {
-                  reload();
-                  setImportRefreshKey((k) => k + 1);
-                }}
-              />
-              <FileUpload
-                onImported={() => {
-                  reload();
-                  setImportRefreshKey((k) => k + 1);
-                }}
-              />
-              <ImportedFilesList
-                key={importRefreshKey}
-                onDeleted={() => {
-                  reload();
-                  setImportRefreshKey((k) => k + 1);
-                }}
-              />
-            </div>
-          )}
-
-          {/* Watchlist view */}
-          {view === "watchlist" && <Watchlist />}
-
-          {/* Loading state */}
-          {view !== "importar" && view !== "watchlist" && loading && <DashboardSkeleton />}
-
-          {/* Error state */}
-          {view !== "importar" && view !== "watchlist" && !loading && error && (
-            <ErrorState
-              message={error}
-              onRetry={reload}
-            />
-          )}
-
-          {/* No data state */}
-          {view !== "importar" && view !== "watchlist" && !loading && !error && !hasData && (
-            <EmptyState
-              icon={UploadIcon}
-              title="No hay datos importados"
-              description="Sube un informe de Trade Republic, DEGIRO, IBKR, ING, BBVA o eToro para empezar."
-            />
-          )}
-
-          {/* Dashboard (charts + stats) */}
-          {view === "graficas" && hasData && (
-            <div className="space-y-6">
-              {/* C4: fiscal year context label */}
-              {showFiscal && (
-                <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                  <Info className="h-3.5 w-3.5 shrink-0" />
-                  Datos del año fiscal {selectedYear}
-                </div>
-              )}
-              <StatsCards
-                stats={stats}
-                withholdings={withholdings}
-                showFiscal={showFiscal}
-              />
-              <div
-                className={`grid grid-cols-1 ${showFiscal ? "lg:grid-cols-2" : ""} gap-6`}
-              >
-                <div className="space-y-2">
-                  <DividendsByCountryChart
-                    data={divByCountry}
-                    activeCountry={filterCountry}
-                    onCountryClick={setFilterCountry}
-                  />
-                  {filterCountry && (
-                    <div className="flex items-center gap-2 px-1 text-sm">
-                      <span className="text-muted-foreground">Filtro activo:</span>
-                      <Badge variant="secondary" className="gap-1">
-                        {filterCountry}
-                        <button
-                          onClick={() => setFilterCountry(null)}
-                          className="ml-0.5 opacity-60 hover:opacity-100"
-                          aria-label="Quitar filtro"
-                        >
-                          ×
-                        </button>
-                      </Badge>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 px-2 text-xs"
-                        onClick={() => setView("dividendos")}
-                      >
-                        Ver dividendos →
-                      </Button>
-                    </div>
-                  )}
-                </div>
-                {showFiscal && <PatrimonioChart data={patrimonio} />}
-              </div>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <DividendsMonthlyChart data={divMonthly} />
-                <GrossDividendsByCountryChart data={divByCountry} />
-              </div>
-              <div
-                className={`grid grid-cols-1 ${showFiscal ? "lg:grid-cols-2" : ""} gap-6`}
-              >
-                {showFiscal && <WithholdingsChart data={withholdings} />}
-                <TopPayersChart data={topPayers} />
-              </div>
-              {showFiscal && <CapitalGainsChart data={gainsBreakdown} />}
-              {!showFiscal && <CompanyDividendsChart data={companyDividends} />}
-            </div>
-          )}
-
-          {/* Rendimiento */}
-          {view === "rendimiento" &&
-            hasData &&
-            (secondaryLoading && dividendYield.length === 0 ? (
-              <DashboardSkeleton />
-            ) : dividendYield.length > 0 ? (
-              <DividendYieldTable data={dividendYield} />
-            ) : (
-              <EmptyState
-                icon={TrendingUp}
-                title="Sin datos de rendimiento"
-                description="Importa datos con dividendos para ver el rendimiento de tu cartera."
-              />
-            ))}
-
-          {/* Casillas */}
-          {view === "casillas" &&
-            hasData &&
-            (casillas.length > 0 ? (
-              <>
-                <IrpfSummary casillas={casillas} />
-                <CasillasTable
-                  casillas={casillas}
-                  dividendsByCountry={divByCountry}
-                  fiscalYear={selectedYear}
-                />
-              </>
-            ) : (
-              <EmptyState
-                icon={FileText}
-                title="Sin casillas fiscales"
-                description="Selecciona un año fiscal con datos importados para ver las casillas."
-              />
-            ))}
-
-          {/* Mi declaración — estimación base del ahorro */}
-          {view === "declaracion" && hasData && selectedYear !== null && (
-            <DeclaracionView fiscalYear={selectedYear} />
-          )}
-
-          {/* Dividendos */}
-          {view === "dividendos" &&
-            hasData &&
-            (dividends.length > 0 ? (
-              <>
-                {filterCountry && (
-                  <div className="flex items-center gap-2 mb-4 text-sm">
-                    <span className="text-muted-foreground">País:</span>
-                    <Badge variant="secondary" className="gap-1">
-                      {filterCountry}
-                      <button
-                        onClick={() => setFilterCountry(null)}
-                        className="ml-0.5 opacity-60 hover:opacity-100"
-                        aria-label="Quitar filtro"
-                      >
-                        ×
-                      </button>
-                    </Badge>
-                  </div>
-                )}
-                <DividendsTable
-                  dividends={filterCountry ? dividends.filter((d) => d.country === filterCountry) : dividends}
-                  dividendYield={dividendYield}
-                />
-              </>
-            ) : (
-              <EmptyState
-                icon={Coins}
-                title="Sin dividendos"
-                description="No se encontraron dividendos para el periodo seleccionado."
-              />
-            ))}
-
-          {/* Ganancias */}
-          {view === "ganancias" &&
-            hasData &&
-            (gains.length > 0 ? (
-              <>
-                <IrpfSummary casillas={casillas} />
-                <CapitalGainsTable
-                  gains={gains}
-                  crossBrokerLots={crossBrokerLots}
-                  fifoAdjustments={fifoAdjustments}
-                  optionAssignments={optionAssignments}
-                />
-              </>
-            ) : (
-              <EmptyState
-                icon={LineChart}
-                title="Sin ganancias de capital"
-                description="No se encontraron operaciones de compra/venta para el periodo seleccionado."
-              />
-            ))}
-
-          {/* Comparativa anual */}
-          {view === "comparativa" &&
-            hasData &&
-            (secondaryLoading && yearlyComparison.length === 0 ? (
-              <DashboardSkeleton />
-            ) : yearlyComparison.length > 0 ? (
-              <YearlyComparisonView
-                data={yearlyComparison}
-                onYearSelect={(year) => { selectYear(year); setView("graficas"); }}
-              />
-            ) : (
-              <EmptyState
-                icon={CalendarRange}
-                title="Sin datos para comparar"
-                description="Importa datos de varios años fiscales para ver la comparativa anual."
-              />
-            ))}
-        </main>
+        <TermsBanner />
+        {renderContent()}
+      </main>
     </div>
   );
 }

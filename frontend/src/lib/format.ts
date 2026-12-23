@@ -1,3 +1,5 @@
+// `useGrouping: "always"` because es-ES leaves four-digit numbers ungrouped
+// (9568,55 €), which misaligns them in a column with 12.345,00 €.
 export function formatEur(value: string | number): string {
   const n = typeof value === "string" ? parseFloat(value) : value;
   return new Intl.NumberFormat("es-ES", {
@@ -5,6 +7,7 @@ export function formatEur(value: string | number): string {
     currency: "EUR",
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+    useGrouping: "always",
   }).format(n);
 }
 
@@ -18,6 +21,7 @@ export function formatCurrency(
     currency,
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+    useGrouping: "always",
   }).format(n);
 }
 
@@ -39,6 +43,7 @@ export function fmt(n: number | string | null | undefined, decimals = 2): string
   return v.toLocaleString("es-ES", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
+    useGrouping: "always",
   });
 }
 

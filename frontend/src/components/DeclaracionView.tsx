@@ -349,7 +349,7 @@ function ManualIncomeCard({
   }
 
   async function remove(id: number) {
-    await api.deleteManualIncome(id, fiscalYear);
+    await api.deleteManualIncome(id);
     await onChanged();
   }
 

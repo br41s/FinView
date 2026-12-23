@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { api } from "@/lib/api";
 
-import type { Position, Summary } from "./types";
+import type { Position, PriceState, Summary } from "./types";
 
 /**
  * The page's primary load, lifted out of PortfolioContent.
  *
  * Two phases: positions + summary without live prices first (must succeed,
  * or the page shows ErrorState), then the same two endpoints with prices
- * (best-effort — a failure leaves prices as "—" and `pricesLoaded` false).
+ * (best-effort: a failure leaves the prices as "—" and `priceState` "failed",
+ * and `retryPrices` runs only that phase again).
  * `retry` re-runs both phases from scratch.
  */
 export interface PortfolioData {
@@ -19,8 +20,9 @@ export interface PortfolioData {
   summary: Summary | null;
   loading: boolean;
   error: string | null;
-  pricesLoaded: boolean;
+  priceState: PriceState;
   retry: () => void;
+  retryPrices: () => void;
 }
 
 export function usePortfolioData(): PortfolioData {
@@ -29,13 +31,25 @@ export function usePortfolioData(): PortfolioData {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
-  const [pricesLoaded, setPricesLoaded] = useState(false);
+  const [priceState, setPriceState] = useState<PriceState>("loading");
+
+  const loadPrices = useCallback(async () => {
+    try {
+      const [posWithPrices, sumWithPrices] = await Promise.all([
+        api.portfolio.positions() as Promise<Position[]>,
+        api.portfolio.summary() as Promise<Summary>,
+      ]);
+      setPositions(posWithPrices);
+      setSummary(sumWithPrices);
+      setPriceState("ready");
+    } catch (e) {
+      console.error("Failed to load live prices:", e);
+      setPriceState("failed");
+    }
+  }, []);
 
   useEffect(() => {
     async function load() {
-      setError(null);
-
-      // Phase 1: positions + summary without live prices (must succeed)
       try {
         const [pos, sum] = await Promise.all([
           api.portfolio.positions(true) as Promise<Position[]>,
@@ -50,30 +64,26 @@ export function usePortfolioData(): PortfolioData {
         setLoading(false);
         return;
       }
-
-      // Phase 2: live prices (optional — failure leaves prices as "—")
-      try {
-        const [posWithPrices, sumWithPrices] = await Promise.all([
-          api.portfolio.positions() as Promise<Position[]>,
-          api.portfolio.summary() as Promise<Summary>,
-        ]);
-        setPositions(posWithPrices);
-        setSummary(sumWithPrices);
-        setPricesLoaded(true);
-      } catch (e) {
-        console.error("Failed to load live prices:", e);
-        // non-critical — positions already shown without live prices
-      }
+      await loadPrices();
     }
     load();
-  }, [retryKey]);
+  }, [retryKey, loadPrices]);
 
   return {
     positions,
     summary,
     loading,
     error,
-    pricesLoaded,
-    retry: () => setRetryKey((k) => k + 1),
+    priceState,
+    retry: () => {
+      setError(null);
+      setLoading(true);
+      setPriceState("loading");
+      setRetryKey((k) => k + 1);
+    },
+    retryPrices: () => {
+      setPriceState("loading");
+      void loadPrices();
+    },
   };
 }
