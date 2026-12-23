@@ -311,6 +311,7 @@ def cron_run(db: DbSession):
     on the output.
     """
     from backend.models import User
+    from backend.services.options_retention import prune_options
     from backend.services.reference_data_maintenance import (
         run_reference_data_maintenance,
     )
@@ -335,13 +336,16 @@ def cron_run(db: DbSession):
         signals += result.get("signals", 0)
         alerts += result.get("alerts", 0)
 
-    try:
-        pruned = prune_analyses(db)
-    except Exception:
-        # Tomorrow's run removes whatever this one could not; the analyses are done.
-        logger.exception("zonas retention failed — non-fatal")
-        db.rollback()
-        pruned = None
+    # The options history is pruned here too: this is the job that runs once a day.
+    pruned = {}
+    for name, prune in (("zonas", prune_analyses), ("options", prune_options)):
+        try:
+            pruned[name] = prune(db)
+        except Exception:
+            # Tomorrow's run removes whatever this one could not; the analyses are done.
+            logger.exception("%s retention failed — non-fatal", name)
+            db.rollback()
+            pruned[name] = None
 
     return {
         "status": "done",

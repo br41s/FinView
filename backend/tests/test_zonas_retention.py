@@ -87,7 +87,7 @@ def cron(db, monkeypatch):
 
 def test_the_cron_prunes_after_analysing(db, cron):
     _ticker(db, "KO", [0, 3000])
-    assert cron()["pruned"] == {"deleted": 1, "trimmed": 0}
+    assert cron()["pruned"]["zonas"] == {"deleted": 1, "trimmed": 0}
 
 
 def test_a_failed_prune_does_not_fail_the_cycle(cron, monkeypatch):
@@ -96,4 +96,7 @@ def test_a_failed_prune_does_not_fail_the_cycle(cron, monkeypatch):
 
     monkeypatch.setattr(retention, "prune_analyses", boom)
     result = cron()
-    assert (result["analyzed"], result["pruned"]) == (1, None)
+    assert result["analyzed"] == 1
+    assert result["pruned"]["zonas"] is None
+    # One table failing does not leave the other unpruned.
+    assert result["pruned"]["options"]["snapshots"] == 0

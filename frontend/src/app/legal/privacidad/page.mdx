@@ -68,6 +68,7 @@ Las alertas de mercado que genera el sistema pueden enviarse a canales de aviso 
 ## 5. Durante cuánto tiempo los conservamos
 
 - **Datos de tu cuenta y datos financieros:** mientras tu cuenta exista. Cuando la eliminas, se borran de la base de datos de forma inmediata e irreversible.
+- **Historial de análisis automáticos:** los análisis de Zonas Clave que ya tienen uno más reciente y las alertas y la actividad inusual de opciones se borran a los 90 días; las métricas de opciones, al año.
 - **Copias de seguridad:** las copias técnicas de la base de datos se sobrescriben en un plazo máximo de 30 días.
 - **Registros técnicos del servidor:** un máximo de 30 días.
 
@@ -120,6 +121,7 @@ Si cambiamos esta política de forma relevante te lo comunicaremos dentro de la 
 
 | Versión | Cambios |
 |---|---|
+| 23/12/2026 | Se fijan plazos máximos para el historial de análisis automáticos: 90 días para los análisis de Zonas Clave sustituidos y las alertas de opciones, y un año para las métricas de opciones. |
 | 15/10/2026 | Se añade la conexión directa opcional con IBKR: qué se guarda (token Flex cifrado y número de consulta), qué se envía a Interactive Brokers y que el token no se exporta. |
 | 02/10/2026 | Se declara el acceso del personal autorizado del responsable desde Tailandia como transferencia internacional, con su garantía, en la tabla de destinatarios y en el apartado 7. Se añade la autoridad de control de Tailandia. Se incorpora este registro de versiones. |
 | 30/09/2026 | Primera versión: responsable {LEGAL.owner}, aplicación del RGPD conforme al artículo 3.2, datos tratados, bases jurídicas, plazos, destinatarios y derechos. |

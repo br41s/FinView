@@ -77,6 +77,13 @@ can be reclaimed after the response.
 - The shared-secret check is one route dependency (`dependencies=[CronKey]`), not a line in
   each handler. See `.claude/rules/auth-security.md`.
 
+### Retention — pruned by the daily zonas-clave cron
+`options_retention.prune_options` runs at the end of `/api/zonas-clave/cron` (once a day; this
+cycle is hourly): a snapshot loses `chain_data` after 7 days and is deleted after 365; alerts and
+unusual activity go after 90. `options_agent_logs` is never pruned (`total_cycles` counts it).
+`/snapshots`, `/alerts` and `/unusual` accept a larger `days`, but past these limits there is
+nothing to return.
+
 ### Claude analysis prompt
 Agent persona: *VolatilityEdge* (quant analyst, senior). Spanish only. Structured as exactly 7 sections:
 `## 1. Resumen Ejecutivo` / `## 2. Smart Money` / `## 3. Señales Greeks` / `## 4. Tickers con más actividad` / `## 5. Catalizadores` / `## 6. Contexto MEFF` (only if .MC tickers present) / `## 7. Gestión de Riesgo`

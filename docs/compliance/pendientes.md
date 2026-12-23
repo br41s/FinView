@@ -76,7 +76,8 @@ con lo que implican para que quien revise el cumplimiento sepa que fueron elecci
 - [ ] Verificación de email y recuperación de contraseña (hoy no existen; un usuario que
       olvida la contraseña no puede borrar su cuenta por sí mismo y tendría que pedirlo por
       email).
-- [ ] Retención de `options_snapshots`: no se purgan nunca.
+- [x] Retención de `options_snapshots`: contratos 7 días, métricas 1 año; alertas y actividad
+      inusual 90 días (`backend/services/options_retention.py`).
 - [ ] Turnstile en el registro (hoy solo en el acceso).
 
 ## Si algún día se vende
