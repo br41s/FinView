@@ -26,7 +26,7 @@ señales de Opciones, Zonas Clave e Ideas se generan automáticamente, en parte 
 
 ## 2. Navegación rápida
 
-Todas las páginas tienen un grupo de **6 iconos de acceso rápido** en la esquina superior derecha de la cabecera:
+Todas las páginas tienen un grupo de **7 accesos rápidos** en la esquina superior derecha de la cabecera:
 
 | Icono | Destino |
 |-------|---------|
@@ -36,6 +36,7 @@ Todas las páginas tienen un grupo de **6 iconos de acceso rápido** en la esqui
 | Diana | Técnico (Zonas Clave) |
 | Globo | Ideas |
 | Banco | Inversiones Alternativas |
+| Castillo | Mundo vivo (tu cartera como un pueblo en 3D) |
 
 El icono de la página actual aparece en color sólido para indicar dónde estás.
 
@@ -119,9 +120,12 @@ Usa el selector **Año fiscal** (parte superior) para filtrar por año. Los dato
 - Columnas: nombre, país, bruto, retención, neto, número de pagos
 - Ordenable por cualquier columna
 
-### Cartera
-- Holdings a fin de año importados de cada broker
-- Valor de mercado, precio medio, rentabilidad latente
+### Watchlist
+- Los valores que sigues, tengas o no posición en ellos
+
+### Casillas, Ganancias y Mi declaración
+- Solo aparecen con un año concreto seleccionado, no con "Todos los años"
+- Casillas del Modelo 100 y 714, ganancias realizadas y estimación de la declaración
 
 ### Comparativa anual
 - Evolución de dividendos año a año (todos los años importados)
@@ -131,7 +135,7 @@ Usa el selector **Año fiscal** (parte superior) para filtrar por año. Los dato
 
 ## 5. Casillas IRPF (Modelo 100 y 714)
 
-En la pestaña **Rendimiento**, sección Casillas, encontrarás los valores precalculados para la declaración de la renta:
+En la pestaña **Casillas** (elige antes un año fiscal) encontrarás los valores precalculados para la declaración de la renta:
 
 | Casilla | Descripción |
 |---------|-------------|
@@ -193,7 +197,6 @@ La página **Derivados** permite monitorizar posiciones en opciones financieras.
 | **Monitor** | Todo lo que ha disparado, en tres vistas: **Alertas** (del agente de opciones), **Smart Money** (actividad inusual) y **Técnico** (precios acercándose a una zona clave). Cada alerta lleva atajos a la sección relevante |
 | **Backtesting** | Precisión de señales pasadas a +1d, +3d y +7d, por tipo de señal y por régimen macro |
 | **IA** | Último informe del agente en 7 secciones, con metadatos del ciclo, y chat |
-| **Agente** | Estado del scheduler y métricas de ciclo |
 
 > **Cartera y Watchlist eran dos pestañas** hasta que se fusionaron: tus posiciones ya se
 > añadían solas a la watchlist, así que enseñaban los mismos tickers dos veces.
@@ -218,10 +221,10 @@ El agente ejecuta ciclos periódicos (cada hora en horario de mercado, de lunes 
 1. **Observar:** Descarga la cadena de opciones (calls y puts) del mercado.
 2. **Greeks:** Calcula delta, gamma, theta, vega y rho con Black-Scholes.
 3. **Analizar:** Detecta alertas de IV alta, ratios Put/Call extremos, skew y actividad inusual.
-4. **Premium Spike:** Detecta saltos bruscos de prima. Se activa cuando la prima actual ≥ 2,5× la media móvil exponencial y la muestra tiene ≥ 3 ciclos acumulados.
+4. **Premium Spike:** Detecta saltos bruscos de prima. Se activa cuando la prima actual es ≥ 2,5× el cierre anterior de ese mismo contrato. No funciona con Eurex, que no publica el cierre anterior.
 5. **Almacenar:** Guarda snapshot, alertas y actividad inusual en la base de datos.
 6. **Notificar:** Si hay alertas de severidad HIGH, envía notificaciones push (ntfy), email y Telegram.
-7. **Análisis Claude:** Si hay alertas, ejecuta un análisis narrativo con IA estructurado en 7 secciones (visible en la pestaña Análisis).
+7. **Análisis con IA:** Si hay alertas, ejecuta un análisis narrativo con IA estructurado en 7 secciones (visible en la pestaña **IA**).
 
 Puedes lanzar un ciclo manualmente con el botón **Ejecutar ciclo**.
 
@@ -241,17 +244,17 @@ Puedes marcar alertas como leídas individualmente o todas a la vez.
 
 ### 7.5 HV vs IV badge
 
-En la pestaña **Cartera**, cada ticker muestra un badge de comparación entre la volatilidad implícita (IV) y la volatilidad histórica (HV):
+En la pestaña **Watchlist**, cada ticker muestra un badge de comparación entre la volatilidad implícita (IV) y la volatilidad histórica (HV):
 
 - **IV cara** — IV > HV + 5 pp (opciones caras, prima elevada)
 - **IV normal** — dentro del rango
-- **IV barata** — IV < HV − 5 pp (opciones baratas, posible oportunidad)
+- **IV barata** — IV < HV − 5 pp (opciones baratas frente a su histórico)
 
 Para tickers `.MC`, la HV se calcula a partir de 60 días de histórico de Yahoo Finance.
 
-### 7.6 Pestaña Análisis
+### 7.6 Pestaña IA
 
-Muestra el último análisis generado por Claude durante un ciclo del agente. Incluye:
+Muestra el último análisis generado por el modelo de IA durante un ciclo del agente. Incluye:
 
 - **Cabecera del ciclo:** timestamp, tickers analizados, total de alertas y sentimiento global.
 - **7 secciones:** Resumen Ejecutivo · Smart Money · Señales Greeks · Tickers con más actividad · Catalizadores · Contexto MEFF (solo si hay tickers `.MC`) · Gestión de Riesgo.
@@ -286,7 +289,7 @@ Para cada ticker se calcula:
 ### 8.3 Actualización
 
 - **Manual:** Botón "Actualizar todo" recalcula todos los tickers de la watchlist.
-- **Automático (24h):** El scheduler recalcula cada 24 horas cuando está activo.
+- **Automático:** cada día de lunes a viernes, tras el cierre de Nueva York (22:15 UTC).
 
 ---
 
@@ -306,8 +309,8 @@ Al seleccionar una señal, el panel te da:
 | Bloque | Qué es |
 |--------|--------|
 | **Importancia / Confianza / Riesgo / Dirección** | Cómo de fuerte es la señal y hacia dónde apunta |
-| **Why this was triggered** | Las reglas que casaron, cada una con su tesis (por qué mueve mercados) y su confianza |
-| **Tickers afectados** | Con dirección propia por ticker — una misma señal puede ser alcista para uno y bajista para otro |
+| **Por qué ha saltado** | Las reglas que casaron, cada una con su tesis (por qué mueve mercados) y su confianza |
+| **Activos relacionados** | Con dirección propia por ticker — una misma señal puede ser alcista para uno y bajista para otro |
 | **Checkpoints** | El seguimiento del acierto a 1h, 6h, 1d, 3d y 7d. Se van rellenando con el tiempo |
 
 ### 9.2 Qué puedes hacer
@@ -337,7 +340,7 @@ La página **Inversiones Alternativas** (icono del banco) te permite hacer segui
 
 > Es una herramienta de seguimiento manual: no importa archivos ni usa IA. Tú introduces las cifras y FinView calcula las métricas.
 
-### 9.1 Añadir una inversión
+### 10.1 Añadir una inversión
 
 Pulsa **Añadir** y rellena el formulario:
 
@@ -356,7 +359,7 @@ Pulsa **Añadir** y rellena el formulario:
 
 Puedes editar o eliminar cualquier posición con los iconos de la tabla.
 
-### 9.2 Métricas calculadas
+### 10.2 Métricas calculadas
 
 A partir de las cifras que introduces, FinView calcula automáticamente las métricas estándar del private equity:
 
@@ -368,11 +371,11 @@ A partir de las cifras que introduces, FinView calcula automáticamente las mét
 | **Sin desembolsar (unfunded)** | Comprometido − desembolsado |
 | **Valor total** | Distribuido + NAV |
 
-### 9.3 Consolidación
+### 10.3 Consolidación
 
 Las tarjetas superiores resumen el total de la cartera (comprometido, desembolsado, NAV, TVPI/DPI) y las barras de **asignación por tipo** muestran qué porcentaje de tu NAV está en cada categoría.
 
-### 9.4 Buscar en el catálogo CNMV
+### 10.4 Buscar en el catálogo CNMV
 
 En la parte superior de la página hay un **buscador**. Escribe el nombre de un fondo (o su ISIN) y aparecerá un desplegable con los fondos registrados en la **CNMV** que coinciden. Cada resultado muestra su **NAV por participación** y su **patrimonio** (tamaño del fondo). Al seleccionar uno, el formulario de alta se rellena automáticamente con su **nombre, tipo, gestora e ISIN** — solo tienes que añadir los importes (comprometido, desembolsado, distribuido, NAV), que son personales y no figuran en el registro público.
 
@@ -430,7 +433,7 @@ persistidos. Reemplazar el informe recalcula también cualquier venta posterior 
 dependa de esas compras históricas.
 
 **¿Qué tickers puedo añadir al monitor de opciones?**  
-Cualquier ticker con opciones en Yahoo Finance (acciones US/EU) o en MEFF (tickers con sufijo `.MC` como `IBE.MC`, `SAN.MC`).
+Cualquier ticker con opciones en Yahoo Finance (acciones US/EU), en MEFF (tickers con sufijo `.MC` como `IBE.MC`, `SAN.MC`) o en Eurex (bolsas europeas).
 
 **¿Qué tickers puedo añadir a Zonas Clave?**  
 Cualquier ticker que Yahoo Finance reconozca. Para bolsa española usa el sufijo `.MC` (ej. `SAN.MC`, `ITX.MC`).

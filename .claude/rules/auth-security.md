@@ -104,7 +104,7 @@ paths:
   only `/api/auth/(login|register|me)` to the backend; every other `/api/auth/*` path is
   NextAuth's. Do not widen that regex for a new endpoint.
 - **Export and deletion share one definition of ownership** (`services/user_data.py`), derived
-  from the schema. The export streams row by row — `options_snapshots` is never pruned — and
+  from the schema. The export streams row by row (`options_snapshots` keeps a year of rows per ticker) and
   never includes `password_hash`.
 - **Deletion asks for the password again** (the session lasts 90 days) and is rate-limited
   like login. It deletes the Stripe customer first, which cancels any subscription, and

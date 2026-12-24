@@ -138,7 +138,7 @@ con la opción de traer todo el historial de la cuenta.
       actualizado `LEGAL_UPDATED` y el registro de versiones, no la versión.
 - [x] Pagos en lugar de dividendo (PIL) importados como dividendos en Flex, como ya hace el CSV; la retención
       se reparte por importe si coinciden día y símbolo con otro dividendo.
-- [ ] Fuera de este PR: sincronización diaria por cron (`/cron/brokers`).
+- [x] Fuera de este PR: sincronización diaria por cron (`/cron/brokers`). ✅ Hecho: `POST /api/brokers/cron`, job `ibkr-sync-daily`.
 
 ## Seguimientos del 2026-10-14 (token caducado, cron perdido, ruff)
 
@@ -344,7 +344,7 @@ spikes de prima con la cadencia de 30 min.
 - [x] Auditoría en su propio job: `POST /api/geo/audit` (CronKey), `run_audits`; el ciclo de 30 min ya no puntúa. Job `geo-intel-audit` `0 */4 * * *` creado en PAUSED; `cloudbuild.yaml` lo pausa/reanuda con los demás.
 - [x] Docs: `.claude/rules/geo.md` (auditor, scheduling, give-up 3d), `docs/deployment.md` (job + comando).
 - [ ] Verificar: pytest, tsc/vitest/lint/build, push, checks, merge, Cloud Run sano, `geo-intel-audit` ENABLED tras el rollout, primera auditoría con `recomputed > 0`.
-- [ ] No incluido (decisión): calibración del 70 de Zonas Clave (requiere guardar `break_probability` en cada candidato puntuado, no sólo >70).
+- [x] No incluido (decisión): calibración del 70 de Zonas Clave (requiere guardar `break_probability` en cada candidato puntuado, no sólo >70). ✅ Hecho después: #289.
 
 ## Fase 5 — splits de módulos — 2026-09-23 (ramas `refactor/phase5-*`)
 
@@ -395,7 +395,7 @@ Informe completo: `tasks/audit-2026-09-23.md`.
 - [x] Confirmar qué revisión/servicio mantiene tiempo facturable y aislar la causa
       real del fallo de arranque de `finview-api`.
 - [x] Contener el gasto sin interrumpir el backend sano ni perder configuración.
-- [ ] Corregir el despliegue y exigir `Ready=True`, tráfico correcto y `/api/health`.
+- [x] Corregir el despliegue y exigir `Ready=True`, tráfico correcto y `/api/health`.
 - [x] Añadir guardas reutilizables contra puerto incorrecto, revisión no lista,
       billing por instancia y capacidad mínima/máxima inesperada.
 - [x] Ejecutar tests, `/review`, documentar el runbook y verificar el estado remoto.
@@ -430,7 +430,7 @@ Informe completo: `tasks/audit-2026-09-23.md`.
       spinoffs y redondeo en PR separado.
 - [ ] Hardening de imports/snapshots: impedir que un informe parcial sustituya uno
       completo y distinguir cartera realmente vacía de un fallo de parseo.
-- [ ] Hacer atómica la escritura de la caché diaria de precios ante peticiones
+- [x] Hacer atómica la escritura de la caché diaria de precios ante peticiones
       concurrentes de posiciones y resumen.
 
 ## Auditoría financiera — fase 3: integridad FIFO residual — 2026-08-01 ✅
@@ -754,7 +754,7 @@ Orden por ROI. No tocar `fifo_engine.py`. Tras cambios de backend: `pytest backe
 
 - [x] **#3 — `dividend_yield` no debe llamar a yfinance en el request path.** ✅ Hecho ([charts.py](backend/api/charts.py)): cambiado `fetch_and_cache_prices()` → `get_cached_prices()` (solo lectura). El cache lo puebla `warm-prices` + el agente; los ISINs aún en cartera son exactamente las posiciones abiertas que el warming cubre, y los ISINs totalmente vendidos tienen `current_value` 0 independientemente del precio. Los no cacheados caen al precio histórico de transacción ya presente en `price_map`. Elimina la llamada bloqueante y la carrera con `warm-prices`. *(El unique constraint `(isin, fetched_date)` queda como mejora futura opcional — ya no hay doble fetch concurrente.)*
 
-- [ ] **#4 — Cloud Run: confirmar `min-instances ≥ 1`** (matar cold starts) y keep-alive HTTP. El doble salto browser→Vercel→Cloud Run multiplica latencia por nº de llamadas; reducir llamadas (#1, #2) es lo que más rinde aquí. *Solo verificación de infra, no requiere código.*
+- [ ] **Descartado, no aplicar:** producción usa `--min=0` a propósito (coste, ver `CLAUDE.md`). **#4 — Cloud Run: confirmar `min-instances ≥ 1`** (matar cold starts) y keep-alive HTTP. El doble salto browser→Vercel→Cloud Run multiplica latencia por nº de llamadas; reducir llamadas (#1, #2) es lo que más rinde aquí. *Solo verificación de infra, no requiere código.*
 
 ### 🟠 Alto — ineficiencias backend
 
@@ -770,7 +770,7 @@ Orden por ROI. No tocar `fifo_engine.py`. Tras cambios de backend: `pytest backe
 
 - [ ] **#9 — Scraping síncrono en options.** `/options/chain/{ticker}` ([options.py:148](backend/api/options.py)) y `/check-availability` ([options.py:350](backend/api/options.py)) raspan en vivo; `check-availability` corre al cargar la página de options sobre todos los tickers. Servir desde snapshot cacheado al cargar; raspar solo bajo demanda (expand).
 - [ ] **#10 — Refactor de archivos gigantes** (no es coste de runtime): `import_service.py` (1279 líneas) y `options/page.tsx` (1906 líneas). Solo DESPUÉS de los fixes de perf y con tests en verde.
-- [ ] **#11 — `Base.metadata.create_all()` en import** ([app.py:29](backend/app.py)) redundante con Alembic; añade latencia en cold start. Quitar en prod.
+- [x] **#11 — `Base.metadata.create_all()` en import** ([app.py:29](backend/app.py)) redundante con Alembic; añade latencia en cold start. Quitar en prod. ✅ Resuelto de otra forma: no hay Alembic y `database.ensure_schema` lo ejecuta una vez por revisión.
 
 ---
 
@@ -879,18 +879,18 @@ FinView/
 ## Fases de desarrollo
 
 ### Fase 1 — Core (MVP funcional)
-- [ ] Scaffold proyecto (backend FastAPI + frontend Next.js)
-- [ ] Modelos DB (accounts, transactions, lots, positions, dividends, withholdings, tax_results)
-- [ ] **TR PDF parser** (pdfplumber): extraer secciones I, III, V, VI, VII, VIII del Tax Report
-- [ ] DEGIRO CSV parser (reutilizar lógica buena de OptionsAI)
-- [ ] IBKR CSV parser (reutilizar lógica buena de OptionsAI)
-- [ ] FIFO engine con tests exhaustivos (validar contra cálculos de TR)
-- [ ] Tax engine (casillas IRPF) con tests
-- [ ] API endpoints: upload, portfolio, fiscal
-- [ ] Frontend: dashboard básico con posiciones y P&L
+- [x] Scaffold proyecto (backend FastAPI + frontend Next.js)
+- [x] Modelos DB (accounts, transactions, lots, positions, dividends, withholdings, tax_results)
+- [x] **TR PDF parser** (pdfplumber): extraer secciones I, III, V, VI, VII, VIII del Tax Report
+- [x] DEGIRO CSV parser (reutilizar lógica buena de OptionsAI) ✅ Hecho con el PDF del informe anual, no con CSV.
+- [x] IBKR CSV parser (reutilizar lógica buena de OptionsAI)
+- [x] FIFO engine con tests exhaustivos (validar contra cálculos de TR)
+- [x] Tax engine (casillas IRPF) con tests
+- [x] API endpoints: upload, portfolio, fiscal
+- [x] Frontend: dashboard básico con posiciones y P&L
 
 ### Fase 2 — Conexiones API
-- [ ] IBKR Flex Query connector (token + query_id → auto-import)
+- [x] IBKR Flex Query connector (token + query_id → auto-import)
 - [ ] DEGIRO connector (degiro-connector lib) con fallback CSV
 - [ ] Sync automático programado (cron/background)
 
@@ -898,11 +898,11 @@ FinView/
 - [ ] Gráficos: evolución patrimonio, allocation por sector/país
 - [ ] Vista fiscal interactiva con drill-down por casilla
 - [ ] Exportación declaración IRPF (PDF)
-- [ ] Multi-año: comparativa 2024 vs 2025 vs ...
+- [x] Multi-año: comparativa 2024 vs 2025 vs ...
 
 ### Fase 4 — Polish
-- [ ] Auth (multi-usuario si se quiere compartir)
-- [ ] Deploy (Docker compose, opción cloud)
+- [x] Auth (multi-usuario si se quiere compartir)
+- [x] Deploy (Docker compose, opción cloud) ✅ Hecho en la nube: Vercel y Cloud Run.
 - [ ] Notificaciones (dividendos próximos, vencimientos opciones)
 - [ ] Open Banking si algún día cubra inversiones
 
@@ -995,7 +995,7 @@ Options **no tiene endpoint de cron**; geo sí ([geo.py:161](backend/api/geo.py:
       (auth ×3, ciclo por usuario, solo-ok, guard, liberación del guard). Suite: 189 pass / 131 skip.
 - [x] Verificado por HTTP con TestClient: ruta registrada como `/api/options/agent/cron` junto a
       `/api/geo/cron`; 403 sin secreto / con clave mala / sin header; 200 con la buena.
-- [ ] **Pendiente CEO — job en Cloud Scheduler** (no lo toco sin permiso: es infra de prod).
+- [x] **Pendiente CEO — job en Cloud Scheduler** (no lo toco sin permiso: es infra de prod). ✅ Hecho: job `options-agent-cycle`, ver `docs/deployment.md`.
       Reusar `FINVIEW_CRON_SECRET`, mismo patrón que el job de geo. Sin esto el código no sirve
       de nada: el Monitor sigue vacío.
 - [ ] Verificar en prod que el Monitor se puebla sin tocar el botón manual.
@@ -1029,7 +1029,7 @@ Options **no tiene endpoint de cron**; geo sí ([geo.py:161](backend/api/geo.py:
       — motivo real: testabilidad. 9 tests nuevos (18 total en frontend).
 - [x] Verificado: build verde (50 páginas), 18/18 tests, typecheck limpio.
       **No verificado visualmente** — `/options` está tras login.
-- [ ] Pendiente: `options/page.tsx` sigue en ~1990 líneas. Si molesta, la extracción real
+- [x] Pendiente: `options/page.tsx` sigue en ~1990 líneas. Si molesta, la extracción real ✅ Hecho: `useOptionsData` y un reducer; la página tiene unas 310 líneas.
       es un hook/contexto, no un componente con 15 props. Commit aparte.
 
 ### Slice 3 — Monitor tab = hub de alertas ✅
@@ -1100,22 +1100,22 @@ zonas_clave_analyzer, tras calcular zonas + indicadores:
 - [x] Aviso permanente en la vista: la probabilidad no está calibrada.
 - [x] Verificado: build verde, 18/18 tests, colSpan=8 acorde a 8 cabeceras.
       **No verificado visualmente** (login).
-- [ ] **Registrar todos, alertar >70.** El 70 es un corte sin calibrar — un "73%" de un LLM
+- [x] **Registrar todos, alertar >70.** El 70 es un corte sin calibrar — un "73%" de un LLM
       no es una probabilidad. Guardando también los <70 se puede comprobar en semanas si
       los >70 rompen más que los <70, y mover el número con datos. Mismo patrón que
       Fase 2b (instrumentar y mostrar, sin que el dato toque el gating hasta validarlo).
-- [ ] **Token gating (lección de `geo/analyst.py`)**: la proximidad persiste días. Cachear
+- [x] **Token gating (lección de `geo/analyst.py`)**: la proximidad persiste días. Cachear
       por (ticker, zona, día) y re-puntuar solo al *entrar* en proximidad desde fuera o si
       `distance_pct` se mueve materialmente. Sin esto, cada ciclo re-paga el mismo scoring.
-- [ ] IA reutiliza `settings.openrouter_model` — sin llave ni proveedor nuevos.
+- [x] IA reutiliza `settings.openrouter_model` — sin llave ni proveedor nuevos.
       Fallo de IA nunca rompe el ciclo de análisis (guardar como best-effort).
-- [ ] Backtest: `backtest_service.record_signal()`. Ojo con el gotcha de enums
+- [x] Backtest: `backtest_service.record_signal()`. Ojo con el gotcha de enums ✅ Hecho sin `record_signal()`: `technical_signals.py` crea el `BacktestSignal` directamente.
       (`_outcome_value()`), no comparar contra `.value` directamente.
 - [ ] Ruta: trigger técnico → Options Monitor (ejecución) **y** → Ideas (tesis).
-- [ ] **Deuda que esto destapa**: `zonas_clave_scheduler.py` tiene el mismo defecto que
+- [x] **Deuda que esto destapa**: `zonas_clave_scheduler.py` tiene el mismo defecto que ✅ Hecho: `POST /api/zonas-clave/cron`, job `zonas-clave-cycle`.
       options (APScheduler en proceso, muere con `--min-instances=0`). Hoy no duele porque
       el técnico no dispara nada. Con el Slice 4 dolerá → necesita cron como el Slice 0.
-- [ ] Backtest: reutilizar `backtest_service.record_signal()`. Ojo con el gotcha de enums
+- [x] Backtest: reutilizar `backtest_service.record_signal()`. Ojo con el gotcha de enums ✅ Duplicado del anterior.
       (`_outcome_value()`), no comparar contra `.value` directamente.
 
 ### Slice 5 — Ideas: mesa de ideas ✅ (parcial)
@@ -1137,7 +1137,7 @@ zonas_clave_analyzer, tras calcular zonas + indicadores:
       Ruta `/geo-intel`, tabla `geo_signals`, prefijo de API e identificadores de código
       **se quedan**: renombrar la ruta rompe deep links y renombrar tablas es DDL en prod
       sin Alembic. Churn sin valor para el usuario.
-- [ ] Subtítulo (`GeoIntelSection.tsx:143`, "Geopolitical & natural events, plotted as
+- [x] Subtítulo (`GeoIntelSection.tsx:143`, "Geopolitical & natural events, plotted as ✅ Hecho: ver "Subtítulo actualizado" arriba.
       financial signals") **pendiente hasta este slice**: hoy la página sigue siendo solo
       eventos geo; cambiarlo antes de que el técnico la alimente la haría mentir.
 

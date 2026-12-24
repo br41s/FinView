@@ -4,6 +4,16 @@ All notable changes to FinView are documented here.
 
 ## [Unreleased]
 
+### Documentación al día — 2026-12-24
+
+#### Changed
+- Guías de administración y de usuario, README, `docs/deployment.md` y las reglas de
+  `.claude/rules/` corregidas contra el código; PDF de las dos guías regenerados.
+- `CLAUDE.md` baja de 20.000 caracteres para que ningún agente lo lea cortado: el detalle de
+  precios, tickers y Yahoo pasa a `.claude/rules/prices.md`, y la lista de tests del frontend a
+  `.claude/rules/frontend.md`.
+- `tasks/todo.md`: marcadas las tareas que el código confirma como hechas.
+
 ### Velocidad, estructura y usabilidad — 2026-12-23
 
 #### Changed

@@ -25,7 +25,7 @@ Browser  ──►  Vercel (frontend Next.js, fin-view-topaz.vercel.app)
 
 | Pieza | URL / Identificador | Propietario |
 |---|---|---|
-| Frontend | https://fin-view-topaz.vercel.app | Vercel, conectado a `braisntext/FinView` branch `main` |
+| Frontend | https://fin-view-topaz.vercel.app | Vercel, conectado a `br41s/FinView` (antes `braisntext/FinView`) branch `main` |
 | Backend | https://finview-api-748911075551.europe-west1.run.app | Cloud Run, servicio `finview-api` |
 | DB | `ep-mute-rain-alwkqvfz.c-3.eu-central-1.aws.neon.tech/neondb` | Neon |
 | CI backend | Cloud Build trigger `finview-api-deploy` | GCP, vinculado al repo via Cloud Build GitHub App |
@@ -102,15 +102,15 @@ Otras opcionales (Stripe, notificaciones ntfy/Telegram/email, claves de fuentes 
 
 ## Cloud Scheduler — los pipelines NO corren sin esto
 
-> **Estado operativo 2026-08-05:** los tres jobs están `ENABLED` y fallando: el
-> servicio está en escalado **manual con 0 instancias**, así que cada llamada muere.
-> El estado `PAUSED` que documentaba esta sección el 2026-08-01 ya no es cierto —
-> alguien los reanudó el 3 de agosto. Antes de devolver instancias al servicio hay que
+> **Histórico, ya resuelto (2026-08-05):** los tres jobs de entonces estaban `ENABLED` y fallando: el
+> servicio estaba en escalado **manual con 0 instancias**, así que cada llamada moría.
+> El estado `PAUSED` que documentaba esta sección el 2026-08-01 ya no era cierto —
+> alguien los reanudó el 3 de agosto. Antes de devolver instancias al servicio había que
 > fijarles `--attempt-deadline` y desactivar reintentos (ver abajo), o el incidente de
-> coste se reproduce solo.
+> coste se habría reproducido solo.
 
 > **El rollout los pausa y ahora los reanuda él mismo (2026-09-04).** El paso de
-> tráfico de `cloudbuild.yaml` pausa los tres jobs antes de mover tráfico, y **nada
+> tráfico de `cloudbuild.yaml` pausa los jobs (hoy cinco, `SCHEDULER_JOBS`) antes de mover tráfico, y **nada
 > los reanudaba**: cada despliegue dejaba producción sin periodicidad con el build
 > en verde. El síntoma no es un error, es una sección que deja de actualizarse.
 > Ahora la reanudación es un `trap ... EXIT`, así que cubre también el camino de
@@ -283,7 +283,7 @@ Monitorizar builds: https://console.cloud.google.com/cloud-build/builds?project=
   GCP, con umbrales al 50%, 90% y 100%. Es la red de seguridad transversal; no crear
   presupuestos duplicados por proyecto sin revisar primero este alcance.
 - Cada deploy limita `finview-api` a una instancia a nivel de servicio y revisión.
-- Cada cambio de tráfico pausa los cuatro jobs y el propio paso los reanuda al salir.
+- Cada cambio de tráfico pausa los cinco jobs y el propio paso los reanuda al salir.
   La única salida que los deja pausados es una promoción fallida cuya restauración no
   vuelve a una revisión `Ready` sirviendo el 100%: el build queda en rojo y reanudarlos
   es manual, después de arreglar el tráfico.

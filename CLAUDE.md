@@ -4,7 +4,7 @@ Personal investment dashboard: multi-broker import, Spanish IRPF fiscal engine, 
 Extends the workspace `CLAUDE.md`. Rules here are FinView-specific only.
 
 Subsystem detail lives in `.claude/rules/` and loads automatically when you touch the matching files —
-options, zonas-clave, geo-intel, importers/fiscal, alt-investments, segments, frontend, auth. Read one directly if you
+options, zonas-clave, geo-intel, importers/fiscal, prices, alt-investments, segments, frontend, auth. Read one directly if you
 need it before touching code.
 
 Legal and data-protection obligations are mapped in `docs/compliance/README.md`.
@@ -31,7 +31,7 @@ Legal and data-protection obligations are mapped in `docs/compliance/README.md`.
 | DB prod | Neon Postgres |
 | DB local | SQLite fallback |
 | Deploy | Vercel (frontend) · Google Cloud Run europe-west1 (backend) |
-| CI | Cloud Build trigger on push to backend/**, Dockerfile, pyproject.toml, cloudbuild.yaml |
+| CI | Cloud Build trigger on push to backend/**, scripts/**, Dockerfile, pyproject.toml, cloudbuild.yaml |
 | Tests | pytest · 1880 collected (all pass with files/; 148 skip without real broker PDFs/CSVs, on CI and in a local worktree alike) · vitest · 431 frontend tests |
 | Linter | ruff (line-length 100) · ESLint (`cd frontend && pnpm lint`, eslint-config-next) |
 
@@ -110,37 +110,14 @@ Never run pip install outside .venv. Never use npm — frontend uses pnpm.
   (`prices._upsert_price`), and a ticker learned during a valuation is committed per ISIN,
   with `IntegrityError` meaning a concurrent request stored it first. Check-then-insert
   raised UniqueViolation on the first view of the day (a 500, 2026-10-17).
-- ISIN→ticker resolution lives in `services/ticker_map.py`, not in `prices.py`. Precedence
-  is **manual > CURATED > yfinance**: an automatic lookup must not overwrite curated
-  knowledge about a corporate action (AENA's pre/post-split ISINs share one ticker on
-  purpose), and a user correction must beat both or a wrongly curated ISIN could only be
-  fixed by a deploy. What the data supervisor resolves is persisted, so coverage widens
-  with use instead of requiring a code change. A valuation learns too: an ISIN nothing
-  resolves is looked up during the day's first real price fetch (`prices._learn_tickers`,
-  its own 15s budget), never on a view where everything with a ticker is already cached
-  — that would put a Yahoo call on every page load for a bond. Until 2026-10-17 only an
-  import looked tickers up, and a dozen of the owner's holdings imported before `ticker_map`
-  existed stayed unpriced. Whatever learns goes through `ticker_map.lookup`, which refuses
-  a listing the price layer would value in the wrong currency (`valued_as_quoted`: the
-  currency comes from the suffix and every `.L` is divided by 100) — Yahoo's ISIN lookup
-  returned 1211.HK for BYD, a USD line on LSE and a Stuttgart line for EUR ETFs.
-- Split history is cached in `split_history_cache` for 30 days. A failed Yahoo fetch is
-  **not** cached — it returns the stale entry and retries next run. Caching a failure
-  would pin "never split" on a real security for a month and the supervisor would miss
-  the split it exists to catch. An empty result *is* cached: most tickers never split.
-- yfinance's `timeout=` argument **does not bind**, so do not reach for it as a guard.
-  `YfData._make_request` fetches the cookie/crumb with a hardcoded 30s default before
-  every request: `yf.download(..., timeout=3)` still takes 30s against an endpoint that
-  accepts the connection and never answers (measured), and `yf.Ticker(...).info` takes no
-  timeout at all. Nothing is unbounded — curl_cffi maps a scalar timeout onto
-  `CURLOPT_TIMEOUT` and `YfConfig.network.retries` is 0 — the damage is aggregate: one
-  stalled request costs ~30s and the supervisor makes one per unresolved ISIN, so ~90
-  ISINs is a 45-minute import (PR #255 → #258). Bound the **loop**, not the call, via
-  `services/yahoo_budget.py` — 60s per import, 120s per geo cycle. A spent budget must
-  degrade to whatever that path already did when Yahoo was unreachable, never to a
-  cached failure. `threads=True` does not help: one global cookie lock serializes the
-  stalls, so 3 tickers cost 4×30s, not 30s. A test asserting "a timeout is configured"
-  passes while production hangs — assert the loop stops instead.
+- ISIN→ticker precedence is **manual > CURATED > yfinance** (`services/ticker_map.py`), and
+  whatever learns a ticker goes through `ticker_map.lookup`, which refuses a listing in the
+  wrong currency. Never look tickers up on a view where every known price is already cached.
+- Split history is cached 30 days in `split_history_cache`. A failed Yahoo fetch is **never**
+  cached; an empty result is.
+- yfinance's `timeout=` **does not bind**. Bound the **loop** that calls Yahoo with
+  `services/yahoo_budget.py`, and let a spent budget degrade as if Yahoo were unreachable,
+  never to a cached failure. The why and the numbers of these three: `.claude/rules/prices.md`.
 - DB schema: there is **no Alembic**. New tables auto-create via
   `Base.metadata.create_all` on startup. `create_all` does NOT alter existing tables, so
   adding a column to a table that already exists in prod requires registering it in
@@ -227,7 +204,7 @@ Never run pip install outside .venv. Never use npm — frontend uses pnpm.
 ## Deploy
 
 - Frontend: push to main → Vercel auto-deploys. No action needed.
-- Backend: push to main touching backend/**, Dockerfile, pyproject.toml, or cloudbuild.yaml
+- Backend: push to main touching backend/**, scripts/**, Dockerfile, pyproject.toml, or cloudbuild.yaml
   → Cloud Build triggers → deploys to Cloud Run europe-west1.
 - Never touch cloudbuild.yaml without knowing what you are doing — it controls prod deploys.
 - Backend deps are pinned: the Dockerfile installs from requirements.txt (hash-locked,
@@ -272,12 +249,8 @@ reported 127 skips here against 159 there. Gate on a path built from
 is — a fixture that calls `pytest.skip()`, not a module-level `pytestmark` that also takes
 the pure unit tests down with it.
 
-Frontend: `cd frontend && pnpm test` (vitest) — 431 tests over pure logic: `src/lib/`
-(`aiExposure`, `brokerSync`, `exposure`, `optionsWatchlistSync`, `optionsWatchlistRows`, `portfolioValues`, `positionsView`, `apiError`, `bestEffort`,
-`format`, `geoHealth`, `geo` — accuracy line, tradability hint, scope label, chained thesis, tier grouping, ladder badge)
-plus `src/app/zonas-clave/zonas.test.ts` (scopes, search and analysis merging), `src/app/blog/posts.test.ts`, `src/app/options/optionsData.test.ts` (the options
-page's state reducer), `src/game/garden/` (the rules of the landing page's garden game) and
-`src/app/living-world/model/` (layout, scale, filters, priority, director, routes, API-row mapper, real-event mapper, event timing, event colours and scene signature of the Living World town, `towerSpec` and `siteLayout` the holding specs and where their parts stand, plus `traffic` lanes/junctions/car-following, `trainSchedule` and `pedestrians`) and `src/app/living-world/engine/` (`look.test.ts`: sky model, filler palettes, quality tiers; `towers.test.ts`: every holding building within its triangle budget, faces wound outwards; `fillers.test.ts`: the size rule; `rollingStock.test.ts`: triangle budgets of vehicles and pedestrians; `signs.test.ts`: the vertical blades on the main tower, nothing on the roof). **`vitest` must be installed**
+Frontend: `cd frontend && pnpm test` (vitest) — 431 tests over pure logic in `src/lib/`, `src/app/`
+and `src/game/`; what each file covers is listed in `.claude/rules/frontend.md`. **`vitest` must be installed**
 or `pnpm build` fails on `vitest.config.ts` even though the app itself compiles — run
 `pnpm install` in a fresh worktree before wondering why the build is red.
 
