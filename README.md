@@ -70,7 +70,7 @@ FinView/
 │   │   ├── options_agent.py   # Agente monitor: ciclo Observe→Greeks→Analyze→Store→Notify→Claude
 │   │   ├── options_analyzer.py # Reglas de análisis IV/P·C/skew/volumen inusual
 │   │   ├── greeks_calculator.py # Delta, Gamma, Theta, Vega, Rho (Black-Scholes)
-│   │   ├── premium_spike.py   # Detector de spikes de prima vía EMA in-memory
+│   │   ├── premium_spike.py   # Detector de spikes: prima frente al cierre anterior del contrato
 │   │   ├── backtest_service.py # Motor backtesting: record_signal + evaluate_pending
 │   │   ├── notification_service.py # ntfy.sh + Email SMTP + Telegram Bot
 │   │   ├── exchange_rates.py  # Servicio de tipos de cambio ECB (fallback IRPF)
@@ -78,12 +78,13 @@ FinView/
 │   └── tests/
 ├── frontend/
 │   └── src/
-│       ├── app/page.tsx                 # Dashboard principal (5 tabs — inversiones)
-│       ├── app/options/page.tsx         # Monitor opciones (5 tabs)
+│       ├── app/page.tsx                 # Página pública de inicio
+│       ├── app/dashboard/               # Dashboard principal (9 vistas)
+│       ├── app/options/page.tsx         # Monitor opciones (4 tabs)
 │       ├── app/alt-investments/page.tsx # Inversiones alternativas (banca privada)
-│       ├── app/living-world/            # Mundo vivo: tu cartera como pueblo 3D (Three.js; Fase 1: cartera real, eventos simulados; ?demo=1 = datos ficticios)
+│       ├── app/living-world/            # Mundo vivo: tu cartera como pueblo 3D (Three.js; cartera y eventos reales; ?demo=1 = datos ficticios)
 │       ├── components/                  # FileUpload, tablas, stats cards
-│       ├── components/charts/           # 8 componentes de gráficas
+│       ├── components/charts/           # Componentes de gráficas
 │       └── lib/                         # API client + tipos TypeScript
 └── pyproject.toml
 ```
@@ -156,9 +157,9 @@ Módulo independiente accesible en `/options`. Funcionalidades implementadas:
 5. **Store** — snapshot a DB + alertas + actividad inusual + señal de backtest (HIGH/MEDIUM)
 6. **Análisis IA** — vía OpenRouter (`FINVIEW_OPENROUTER_MODEL`, default `deepseek/deepseek-v4-flash`; en producción `deepseek/deepseek-v4.1-flash`), estructurado en 7 secciones (sólo si hay alertas y `FINVIEW_OPENROUTER_API_KEY` configurada)
 7. **Notify** — ntfy.sh (push) + Email SMTP + Telegram Bot (spikes premium)
-8. **Backtest** — `evaluate_pending()` llena outcomes a +1d/+3d/+7d en el siguiente ciclo
+8. **Backtest** — `evaluate_pending()` llena outcomes a +1d/+3d/+7d; lo ejecuta el ciclo diario de Zonas Clave
 
-### Análisis Claude (7 secciones)
+### Análisis IA (7 secciones)
 El prompt `_CLAUDE_SYSTEM` define al agente *VolatilityEdge*. Responde siempre en español, máx. 750 palabras:
 1. Resumen Ejecutivo — sentimiento global del ciclo
 2. Smart Money — flujos institucionales detectados
@@ -171,20 +172,19 @@ El prompt `_CLAUDE_SYSTEM` define al agente *VolatilityEdge*. Responde siempre e
 ### HV para tickers MEFF
 `_fetch_meff()` calcula la volatilidad histórica vía `yf.Ticker(ticker).history(period="60d")` y `log(Close/Close.shift(1)).std() × √252 × 100`, rellenando el campo `historical_volatility` que MEFF no publica.
 
-### UI — página `/options` (5 tabs)
+### UI — página `/options` (4 tabs)
 | Tab | Contenido |
 |-----|-----------|
 | **Watchlist** | La lista única. Cartera y Watchlist eran tabs separadas hasta que se fusionaron: las posiciones se auto-sincronizan en la watchlist, así que enseñaban los mismos tickers dos veces. Una fila **por ticker** (no por lote de bróker), con Sentimiento, P/C, badge IV/HV y los lotes dentro |
 | **Monitor** | El hub de alertas: **Alertas** (opciones), **Smart Money** (actividad inusual) y **Técnico** (rupturas de zona desde Zonas Clave). Cada alerta lleva chips a la sección relevante |
 | **Backtesting** | Tasas de acierto por horizonte (+1d/+3d/+7d), por tipo de señal y por régimen macro |
 | **IA** | Último informe del agente en cards (una por sección) + chat |
-| **Agente** | Estado del scheduler, métricas del último ciclo |
 
 ### Stats bar global
 Calcula P/C ratio (volumen) sobre todos los tickers del watchlist; muestra sentimiento agregado "Alcista / Neutral / Bajista" con color.
 
 ### HV vs IV — badge visual
-En el acordeón de cartera: compara `avg_call_iv` con `historical_volatility`; muestra badge "IV cara" (rojo), "IV barata" (verde) o "IV normal" (gris) con threshold ±5 puntos.
+En cada fila de Watchlist: compara `avg_call_iv` con `historical_volatility`; muestra badge "IV cara" (rojo), "IV barata" (verde) o "IV normal" (gris) con threshold ±5 puntos.
 
 ## Arquitectura de señales — trigger / execution / thesis
 
@@ -222,23 +222,25 @@ tiempo. La mediana de volumen se mide en la misma ventana recortada: es el denom
 zonas → zone_proximity  (determinista, 2%, gratis)
       → zone_scorer     (LLM, solo candidatos)
       → TechnicalSignal (TODOS los candidatos puntuados)
-      → alerted + BacktestSignal (solo > 70)
+      → BacktestSignal    (todos los puntuados)
+      → alerted           (solo por encima del umbral; por defecto 70)
 ```
 
 - **La dirección sale de qué lado del nivel está el precio, no de `zone_type`.** Una
   "resistencia" que el precio ya superó actúa como soporte: fiarse de la etiqueta
   histórica invierte la dirección en cada nivel volteado.
-- **El corte del 70% no está calibrado** — un "73%" de un LLM es una opinión con un número
-  pegado. Por eso se guardan también los sub-umbral: es la única forma de comprobar luego
-  si >70 rompe más que <70. `GET /zonas-clave/signals` devuelve todo; `alerted_only=true`
-  es la vista del Monitor.
+- **El umbral de alerta parte de 70 y se ajusta con resultados.** Un "73%" de un LLM es una
+  opinión con un número pegado. Por eso se guardan y se miden también los candidatos por debajo
+  del umbral: se mueve tramo a tramo (entre 50 y 80) solo cuando ese tramo tiene al menos 20
+  resultados a 7 días. `GET /zonas-clave/calibration` lo muestra. `GET /zonas-clave/signals`
+  devuelve todo; `alerted_only=true` es la vista del Monitor.
 - **`break_probability = NULL` significa "sin puntuar"**, no "no romperá". Nunca se
   coerciona a 0.
 
 ## Ideas (`/geo-intel`) — la mesa de tesis
 
-Puerto de WorldHawk: eventos geopolíticos y naturales → señales de mercado. 93 reglas /
-49 regiones, 8 fuentes de ingesta (cada clave opcional; una que falte degrada esa fuente
+Puerto de WorldHawk: eventos geopolíticos y naturales → señales de mercado. 84 reglas y 6
+plantillas por país / 49 regiones, 9 fuentes de ingesta (cada clave opcional; una que falte degrada esa fuente
 a vacío).
 
 Entre ellas, tres **cuencas de materia prima** (cocoa en Costa de Marfil/Ghana, hierro en
@@ -253,8 +255,8 @@ prod sin Alembic.
 **Pipeline:** `ingest → sentinel → analyst (LLM si importancia ≥60) → reglas compuestas →
 advisor (score + dedup + persist) → notify → auditor`
 
-El panel de señal muestra: importancia/confianza/riesgo/dirección, **"Why this was
-triggered"** (cada regla con su tesis y confianza), tickers afectados con dirección
+El panel de señal muestra: importancia/confianza/riesgo/dirección, **"Por qué ha
+saltado"** (cada regla con su tesis y confianza), tickers afectados con dirección
 propia, los **5 checkpoints** de backtest (1h/6h/1d/3d/7d), y por ticker: gráfico de
 precio + **fundamentales** + botón "Añadir a Zonas Clave".
 
@@ -359,7 +361,7 @@ Base URL: `http://localhost:8000/api`
 pytest
 ```
 
-**Backend:** 1762 tests, todos en `backend/tests/` (lo fija `testpaths` en `pyproject.toml`).
+**Backend:** 1880 tests, todos en `backend/tests/` (lo fija `testpaths` en `pyproject.toml`).
 Con los PDFs/CSVs reales en `files/` pasan todos; esos ficheros no están en el repo, y donde
 faltan (CI, un worktree sin enlazar `files/`) los 148 tests que los requieren salen como skipped.
 
@@ -369,7 +371,7 @@ faltan (CI, un worktree sin enlazar `files/`) los 148 tests que los requieren sa
 cd frontend && pnpm test
 ```
 
-185 tests sobre lógica pura: `src/lib/`, `src/app/blog/posts.test.ts`,
+431 tests sobre lógica pura: `src/lib/`, `src/app/living-world/`, `src/app/blog/posts.test.ts`,
 `src/app/options/optionsData.test.ts` (el reducer de estado de la página de opciones) y
 `src/game/garden/` (las reglas del juego del jardín de la landing). Requiere `pnpm install` —
 sin `vitest` instalado, `pnpm build` falla en `vitest.config.ts` aunque la app compile bien.

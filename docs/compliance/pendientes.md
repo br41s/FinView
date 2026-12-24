@@ -1,6 +1,6 @@
 # Pendientes que no resuelve el código
 
-Estado a 2026-10-02. Ordenado por importancia.
+Estado a 2026-10-02; lo posterior lleva su fecha en cada punto. Ordenado por importancia.
 
 ## Resuelto
 

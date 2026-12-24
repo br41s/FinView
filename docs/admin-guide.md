@@ -6,7 +6,7 @@
 
 | Componente | Tecnología | URL / Recurso |
 |------------|-----------|---------------|
-| Frontend | Next.js 15 + Vercel | https://fin-view-topaz.vercel.app |
+| Frontend | Next.js 16 + Vercel | https://fin-view-topaz.vercel.app |
 | Backend | Python 3.12 + FastAPI + Cloud Run (europe-west1) | finview-api-748911075551.europe-west1.run.app |
 | Base de datos | Neon Postgres (eu-central-1) | ep-mute-rain-alwkqvfz |
 | CI/CD | Cloud Build (trigger automático en push a main) | Proyecto: finview-brais-2026 |
@@ -19,7 +19,7 @@
 
 - `BACKEND_URL` en Vercel es build-time: **redeploy manual** si cambia la URL del backend.
 - `AUTH_SECRET` en Vercel debe ser idéntico a `FINVIEW_AUTH_SECRET` en Cloud Run.
-- Cloud Build solo se dispara si hay cambios en: `backend/`, `Dockerfile`, `pyproject.toml`, `cloudbuild.yaml`.
+- Cloud Build solo se dispara si hay cambios en: `backend/`, `scripts/`, `Dockerfile`, `pyproject.toml`, `cloudbuild.yaml`.
 - El FIFO cruzado se recalcula desde el primer año afectado en cada import, replace,
   delete y mutación manual — nunca limitarlo al año nominal del documento.
 - Los resultados FIFO anteriores a la versión 2 se conservan en BD pero los endpoints fiscales los ignoran hasta que el ejercicio se recalcule.
@@ -58,7 +58,7 @@ uvicorn backend.app:app --reload --port 8000
 cd frontend && pnpm dev
 ```
 
-La base de datos SQLite se crea automáticamente en `data/finview.db` al arrancar el backend.
+La base de datos SQLite se crea automáticamente en `finview.db`, en la raíz del repo, al arrancar el backend.
 
 ---
 
@@ -71,7 +71,7 @@ La base de datos SQLite se crea automáticamente en `data/finview.db` al arranca
 | `FINVIEW_DATABASE_URL` | `sqlite:///finview.db` | URL de la base de datos |
 | `FINVIEW_AUTH_SECRET` | `change-me` | Debe coincidir con `AUTH_SECRET` del frontend |
 | `FINVIEW_SECRET_KEY` | `change-me` | JWT signing key |
-| `FINVIEW_JWT_EXPIRE_MINUTES` | `10080` (7 días) | Expiración del token JWT |
+| `FINVIEW_JWT_EXPIRE_MINUTES` | `129600` (90 días) | Expiración del token JWT; el frontend lo renueva con `POST /auth/refresh` cuando le quedan menos de 7 días |
 | `FINVIEW_STRIPE_SECRET_KEY` | — | Clave secreta Stripe |
 | `FINVIEW_STRIPE_WEBHOOK_SECRET` | — | Webhook Stripe |
 | `FINVIEW_STRIPE_PRICE_PRO` | — | Price ID plan Pro |
@@ -86,7 +86,7 @@ La base de datos SQLite se crea automáticamente en `data/finview.db` al arranca
 | `FINVIEW_NOTIFY_EMAIL_TO` | — | Email destino de alertas |
 | `FINVIEW_NOTIFY_EMAIL_FROM` | — | Email origen (Gmail) |
 | `FINVIEW_NOTIFY_EMAIL_PASSWORD` | — | App password de Gmail |
-| `FINVIEW_OPTIONS_MONITOR_INTERVAL_MINUTES` | `15` | Frecuencia del agente de opciones |
+| `FINVIEW_OPTIONS_MONITOR_INTERVAL_MINUTES` | `15` | Frecuencia del agente de opciones en local (APScheduler). En producción manda Cloud Scheduler, ver [deployment.md](deployment.md) |
 
 ### Frontend (Vercel / `.env.local`)
 
@@ -123,23 +123,41 @@ La base de datos SQLite se crea automáticamente en `data/finview.db` al arranca
 | `segment_reports` | Ingresos por segmento y por región de cada informe anual leído (una fila por ISIN y ejercicio), con enlace al filing |
 | `ai_mention_checks` | Última lectura del informe anual por ISIN buscando la IA (resultado + id del filing), se repite cada 7 días; un fallo de red o del modelo no se guarda |
 | `ai_mention_reports` | Menciones de IA, palabras leídas y citas literales verificadas de cada informe (una fila por ISIN y ejercicio), con enlace al filing |
+| `data_issues` | Avisos del supervisor de datos por importación |
+| `followed_instruments` | Tickers que sigue cada usuario, con una marca por sección: opciones, Zonas Clave y watchlist del dashboard |
+| `options_hidden_portfolio_tickers` | Tickers de cartera que el usuario ha ocultado en el monitor de opciones |
+| `options_snapshots` | Snapshots de cadena de opciones por ciclo |
+| `options_alerts` | Alertas generadas por el agente de opciones |
+| `unusual_activity` | Actividad inusual detectada (smart money) |
+| `options_agent_logs` | Log de cada ciclo del agente |
+| `options_alert_notifications` | Alertas ya notificadas, para no repetir el aviso mientras siguen activas |
+| `backtest_signals` | Señales de opciones y de rotura de zona con su resultado a +1d, +3d y +7d |
+| `zonas_clave_watchlist` | Tickers en watchlist de Zonas Clave por usuario |
+| `zonas_clave_analysis` | Análisis técnico calculado por ticker (zonas, RSI, MACD, precio) |
+| `alt_investments` | Posiciones de inversiones alternativas (banca privada) por usuario |
+| `alt_investment_catalog` | Catálogo CNMV de IIC (1 fila por ISIN de clase) para el buscador |
+| `technical_signals` | Señales de proximidad a una zona, con la probabilidad estimada y si alertaron |
+| `geo_signals`, `geo_signal_tickers` | Señales de Ideas y los activos relacionados con cada una |
+| `geo_checkpoints` | Seguimiento de cada señal de Ideas a 1h, 6h, 1d, 3d y 7d |
+| `geo_rule_stats` | Reglas de Ideas con el ajuste de confianza aprendido de sus resultados |
+| `geo_cycle_runs` | Registro de cada ciclo de Ideas (últimos 7 días) |
+| `geo_region_samples`, `geo_flight_samples` | Historial reciente que sirve de referencia para detectar picos |
+| `geo_generative_answers` | Respuestas del modelo por evento, para no volver a preguntar |
+| `exchange_rates` | Tipos de cambio de referencia del BCE (cache, unique por fecha+divisa) |
+| `fred_rates` | Tipo libre de riesgo por divisa y series macro de FRED |
+| `eurex_product_cache` | Productos del fichero diario de Eurex |
+| `session_closes` | Cierres por sesión de cada ticker (Mundo vivo) |
+| `listing_profiles` | Tipo de activo y sector de Yahoo por ISIN |
+| `fiscal_profiles` | Respuestas del usuario para estimar su IRPF, por ejercicio |
+| `manual_savings_income` | Rendimientos y retenciones del ahorro introducidos a mano |
+| `broker_connections` | Conexión directa con IBKR (token cifrado) |
+| `schema_stamp` | Última revisión de Cloud Run que aplicó el esquema |
 
 El índice de exposición a la IA por industria no está en la base de datos: es
 `backend/services/segments/data/ai_industry_exposure.json`, generado por
 `scripts/build_ai_industry_exposure.py` (Eloundou et al. 2024 + BLS OEWS, versiones fijadas
 dentro del fichero). La industria de cada segmento se guarda como clave `industry` en las
 líneas de `segment_reports`.
-| `data_issues` | Avisos del supervisor de datos por importación |
-| `watchlist_items` | Tickers en watchlist por usuario (monitor de opciones) |
-| `options_snapshots` | Snapshots de cadena de opciones por ciclo |
-| `options_alerts` | Alertas generadas por el agente de opciones |
-| `unusual_activity` | Actividad inusual detectada (smart money) |
-| `options_agent_logs` | Log de cada ciclo del agente |
-| `zonas_clave_watchlist` | Tickers en watchlist de Zonas Clave por usuario |
-| `zonas_clave_analyses` | Análisis técnico calculado por ticker (zonas, RSI, MACD, precio) |
-| `alt_investments` | Posiciones de inversiones alternativas (banca privada) por usuario |
-| `alt_investment_catalog` | Catálogo CNMV de IIC (1 fila por ISIN de clase) para el buscador |
-| `exchange_rates` | Tipos de cambio de referencia del BCE (cache, unique por fecha+divisa) |
 
 ### Orden de borrado (FK constraints)
 
@@ -159,7 +177,7 @@ Al eliminar una cuenta (`accounts`) se eliminan en cascada todas sus transaccion
 ### Reset de la DB (local)
 
 ```bash
-rm data/finview.db
+rm finview.db
 # Reiniciar el backend — se recrea automáticamente
 ```
 
@@ -216,13 +234,15 @@ Un `DataIssue` con `status=needs_input` no se crea dos veces para el mismo `(iss
 
 ## 6. Agente de opciones
 
-El agente (`backend/services/options_agent.py`) es un worker APScheduler que corre dentro del proceso FastAPI.
+El agente (`backend/services/options_agent.py`) ejecuta un ciclo por usuario.
+En producción lo llama Cloud Scheduler (`options-agent-cycle` → `POST /api/options/agent/cron`) y el
+ciclo termina dentro de la petición. El APScheduler con botones de start/stop solo sirve en local.
 
 ### Arquitectura
 
 ```
-WatchlistItem (DB)
-    └─► fetch_options (Yahoo Finance / MEFF)
+FollowedInstrument (DB)
+    └─► fetch_options (Yahoo Finance / MEFF / Eurex)
     └─► enrich_options_with_greeks (Black-Scholes)
     └─► analyze_ticker (alertas, unusual activity, sentiment)
     └─► OptionsSnapshot, OptionsAlert, UnusualActivity (DB)
@@ -233,8 +253,9 @@ WatchlistItem (DB)
 
 ### Fuentes de datos
 
-- **Yahoo Finance** (`yfinance`): tickers US/EU sin sufijo `.MC`.
-- **MEFF** (`requests` + `BeautifulSoup`): tickers con sufijo `.MC` (bolsa española). Usa proxy `allorigins.win` para evitar bloqueos CORS.
+- **Yahoo Finance** (`yfinance`): tickers sin sufijo `.MC`.
+- **MEFF** (`requests` + `BeautifulSoup`): tickers con sufijo `.MC` (bolsa española). Se lee directamente de meff.es, sin proxy.
+- **Eurex** (fichero RDF diario): bolsas europeas (`.DE`, `.PA`, `.AS`, `.L`, `.MI`…) cuando Yahoo no tiene opciones.
 
 ### Greeks (Black-Scholes)
 
@@ -273,7 +294,7 @@ Parámetros por defecto: r = 5.3%, q = 1.3%, 252 días de trading.
 
 ### Cascade al eliminar un ticker de cartera
 
-Al eliminar un ticker de la cartera de opciones (posiciones IBKR), se eliminan en cascada sus entradas en `watchlist_items`, `options_alerts` y `unusual_activity`.
+Al eliminar un ticker de la cartera de opciones (posiciones IBKR), se borran sus snapshots, alertas y actividad inusual. La fila de `followed_instruments` se conserva si otra sección sigue ese ticker.
 
 ---
 
@@ -321,16 +342,18 @@ reimportar los informes DEGIRO e IBKR afectados.
 
 ## 8. Zonas Clave
 
-`backend/services/zonas_clave_service.py` calcula soporte/resistencia algorítmico para cada ticker.
+`backend/services/zonas_clave_analyzer.py` calcula soporte/resistencia algorítmico para cada ticker.
 
 ### Arquitectura
 
 ```
-ZcWatchlistItem (DB)
-    └─► yfinance.download(ticker, period="1y")
-    └─► _compute_zones() → soporte/resistencia por clustering de máximos/mínimos
-    └─► _compute_indicators() → RSI(14), MACD(12,26,9)
-    └─► ZcAnalysis (DB) → zones, rsi, macd_signal, price_history
+ZonasClaveWatchlistItem (DB)
+    └─► fetch_history(ticker)        → 20 años de velas diarias
+    └─► zone_window()                → solo los últimos 10 años para las zonas
+    └─► detect_pivots / cluster_pivots / compute_zone_strength → soporte/resistencia
+    └─► RSI(14), MACD, medias, tendencia
+    └─► ZonasClaveAnalysis (DB)
+    └─► señales técnicas (zone_proximity → zone_scorer → TechnicalSignal)
 ```
 
 ### Endpoints
@@ -344,6 +367,10 @@ ZcWatchlistItem (DB)
 | `GET` | `/zonas-clave/analysis` | Últimos análisis de todos los tickers |
 | `POST` | `/zonas-clave/analyze/{ticker}` | Forzar recálculo de un ticker |
 | `POST` | `/zonas-clave/analyze-all` | Recalcular todos los tickers |
+| `GET` | `/zonas-clave/search` | Buscar un ticker por nombre, símbolo o ISIN |
+| `GET` | `/zonas-clave/signals` | Señales técnicas; `alerted_only=true` deja solo las que alertaron |
+| `GET` | `/zonas-clave/calibration` | Acierto por tramo de probabilidad y umbral de alerta vigente |
+| `POST` | `/zonas-clave/cron` | Ciclo diario de producción (Cloud Scheduler, cabecera `X-Cron-Key`) |
 | `GET` | `/zonas-clave/scheduler/status` | Estado del scheduler |
 | `POST` | `/zonas-clave/scheduler/start` | Arrancar scheduler local 24h; devuelve 409 en Cloud Run |
 | `POST` | `/zonas-clave/scheduler/stop` | Parar scheduler local |
@@ -354,15 +381,14 @@ ZcWatchlistItem (DB)
 
 ### QuickNav (`frontend/src/components/QuickNav.tsx`)
 
-Barra de 5 iconos de acceso rápido presente en todas las páginas internas.  
+Barra de 7 accesos con nombre presente en todas las páginas internas.
 Acepta la prop `current: QuickNavPage` (literal de la ruta activa) para resaltar el icono correspondiente.
 
 ```tsx
 <QuickNav current="/portfolio" />
 ```
 
-Destinos fijos: `/dashboard`, `/portfolio`, `/options`, `/zonas-clave`, `/alt-investments`.  
-Usa `TooltipTrigger` de `@base-ui/react/tooltip` para mostrar el nombre al hover.
+Destinos fijos: `/dashboard`, `/portfolio`, `/options`, `/zonas-clave`, `/geo-intel`, `/alt-investments`, `/living-world`.
 
 ### Portfolio position detail
 
@@ -401,7 +427,7 @@ La cantidad abierta y el coste de cada ISIN salen de `portfolio_service.get_open
 ## 10. Tests
 
 ```bash
-# Todos los tests (1253 passed, 148 skipped sin los ficheros reales de broker en files/)
+# Todos los tests (1880; 148 se saltan sin los ficheros reales de broker en files/)
 pytest backend/tests/ -v
 
 # Solo un módulo
@@ -469,11 +495,8 @@ def upload_new_broker(file: UploadFile, db: DbSession, user: CurrentUser): ...
 
 En `frontend/src/lib/api.ts`:
 ```typescript
-export async function uploadNewBrokerReport(file: File) {
-  const form = new FormData();
-  form.append("file", file);
-  return fetchApi("/imports/new-broker", { method: "POST", body: form });
-}
+export const uploadNewBrokerReport = (file: File) =>
+  postForm<ImportResult>("/imports/new-broker", file);
 ```
 
 En `frontend/src/components/FileUpload.tsx`:
@@ -554,7 +577,7 @@ de la interfaz muere al escalar a cero. Comparar los jobs
 código. Ver [deployment.md](deployment.md).
 
 **MEFF no devuelve datos**  
-El proxy `allorigins.win` puede estar caído. El agente hace fallback a Yahoo Finance para el precio y devuelve `None` para la cadena de opciones.
+meff.es puede estar caído, limitar las peticiones o haber cambiado su HTML. El agente prueba entonces con Yahoo Finance, que no suele tener opciones españolas. Revisar `_fetch_meff` en `backend/services/options_scraper.py`; la caché de 5 minutos no se quita, porque MEFF limita el scraping.
 
 **Empresa duplicada en Rendimiento (ej. Aena)**  
 Causa: dos ISINs para la misma empresa (pre/post-split) con dividendos en ambos.  

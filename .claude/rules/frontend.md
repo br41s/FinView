@@ -472,3 +472,13 @@ del …". Phase 2 has begun: the daily move and the last 30 days' events are rea
 - Footer renders `NOT_ADVICE.short`. Nothing in the town tells anyone to buy or sell: arrows
   and "A la baja" describe a market move, not an operating result or a recommendation.
 
+---
+
+## What the vitest suite covers
+
+`src/lib/`
+(`aiExposure`, `brokerSync`, `exposure`, `optionsWatchlistSync`, `optionsWatchlistRows`, `portfolioValues`, `positionsView`, `apiError`, `bestEffort`,
+`format`, `geoHealth`, `geo` — accuracy line, tradability hint, scope label, chained thesis, tier grouping, ladder badge)
+plus `src/app/zonas-clave/zonas.test.ts` (scopes, search and analysis merging), `src/app/blog/posts.test.ts`, `src/app/options/optionsData.test.ts` (the options
+page's state reducer), `src/game/garden/` (the rules of the landing page's garden game) and
+`src/app/living-world/model/` (layout, scale, filters, priority, director, routes, API-row mapper, real-event mapper, event timing, event colours and scene signature of the Living World town, `towerSpec` and `siteLayout` the holding specs and where their parts stand, plus `traffic` lanes/junctions/car-following, `trainSchedule` and `pedestrians`) and `src/app/living-world/engine/` (`look.test.ts`: sky model, filler palettes, quality tiers; `towers.test.ts`: every holding building within its triangle budget, faces wound outwards; `fillers.test.ts`: the size rule; `rollingStock.test.ts`: triangle budgets of vehicles and pedestrians; `signs.test.ts`: the vertical blades on the main tower, nothing on the roof).

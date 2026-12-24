@@ -5,8 +5,8 @@ set -e
 DIR="$(cd "$(dirname "$0")" && pwd)"
 cd "$DIR"
 
-# El hook pre-push es la única puerta de calidad del repo (no hay GitHub Actions
-# en esta cuenta), y solo funciona si core.hooksPath apunta a .githooks. Es por
+# El hook pre-push pasa los mismos checks que GitHub Actions (.github/workflows/ci.yml),
+# pero antes de que el código salga de esta máquina, y solo funciona si core.hooksPath apunta a .githooks. Es por
 # clon, así que se pierde en cada clone nuevo: lo dejamos configurado aquí para
 # que una sesión de desarrollo normal ya quede cubierta.
 if [ "$(git config --get core.hooksPath 2>/dev/null)" != ".githooks" ]; then
