@@ -36,10 +36,11 @@ test_api.py
 **/tsconfig.tsbuildinfo
 .mcp.json
 
-# Claude Code shared rules are tracked; local state is not
+# Claude Code shared rules and skills are tracked; local state is not
 !.claude/
 .claude/*
 !.claude/rules/
+!.claude/skills/
 
 # Local package store
 .pnpm-store/
