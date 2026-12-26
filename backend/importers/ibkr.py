@@ -118,16 +118,24 @@ def _extract_account_info(rows: list[list[str]]) -> tuple[str, str, str]:
 
 
 def _extract_fiscal_year(rows: list[list[str]]) -> int:
-    """Extract fiscal year from Statement period."""
+    """Extract fiscal year from Statement period.
+
+    Never guessed: importing replaces whatever is stored for that year, so a file
+    without a readable period would overwrite the wrong year.
+    """
     for row in rows:
         if len(row) < 4 or row[1].strip() != "Data":
             continue
-        if row[2].strip() == "Period":
+        if row[2].strip() in ("Period", "Período", "Periodo"):
             # "January 1, 2024 - December 31, 2024"
             m = re.search(r"(\d{4})\s*$", row[3].strip())
             if m:
                 return int(m.group(1))
-    return date.today().year
+    raise ValueError(
+        "El extracto de IBKR no indica el período (sección «Statement», campo «Period»), "
+        "así que no se sabe a qué año corresponde. Descarga de nuevo el extracto de "
+        "actividad anual en CSV con todas las secciones."
+    )
 
 
 def _extract_instrument_info(rows: list[list[str]]) -> dict[str, str]:
@@ -202,13 +210,21 @@ def _to_eur(
     """Convert amount to EUR using closest available forex rate.
 
     Returns (amount_eur, eur_per_foreign) where eur_per_foreign is the rate used.
+    Raises ValueError when the statement has no rate for the currency: booking the
+    amount 1:1 would store dollars as euros without a word.
     """
     if currency == "EUR" or amount == 0:
         return amount, Decimal("1")
 
     rates = forex_rates.get(currency, [])
     if not rates:
-        return amount, Decimal("1")
+        raise ValueError(
+            f"El extracto de IBKR tiene importes en {currency} pero ningún tipo de cambio "
+            f"EUR/{currency}: FinView lo toma de las operaciones de fórex de la sección "
+            "«Trades» y no puede pasar esos importes a euros. Descarga el extracto anual en "
+            "CSV con todas las secciones; si ese año no cambiaste divisa, usa la conexión "
+            "directa con IBKR, que trae el tipo de cambio de cada movimiento."
+        )
 
     # Find closest rate on or before trade_date
     best_rate = rates[0][1]
@@ -390,8 +406,11 @@ def _extract_dividends(
     return dividends
 
 
-def _extract_interest(rows: list[list[str]]) -> list[ParsedTransaction]:
-    """Parse interest income from Interest section."""
+def _extract_interest(
+    rows: list[list[str]],
+    forex_rates: dict[str, list[tuple[date, Decimal]]],
+) -> list[ParsedTransaction]:
+    """Parse interest income from Interest section. Amounts converted to EUR."""
     interest: list[ParsedTransaction] = []
 
     for row in rows:
@@ -408,6 +427,7 @@ def _extract_interest(rows: list[list[str]]) -> list[ParsedTransaction]:
             continue
 
         trade_date = _parse_date(date_str)
+        amount_eur, fx_rate = _to_eur(amount, currency, forex_rates, trade_date)
 
         tx = ParsedTransaction(
             tx_type=TxType.INTEREST,
@@ -418,9 +438,10 @@ def _extract_interest(rows: list[list[str]]) -> list[ParsedTransaction]:
             quantity=Decimal("1"),
             price=amount,
             currency=currency,
-            gross_amount=amount,
+            exchange_rate=fx_rate,
+            gross_amount=amount_eur,
             fees=Decimal("0"),
-            net_amount_eur=amount,
+            net_amount_eur=amount_eur,
         )
         interest.append(tx)
 
@@ -706,8 +727,8 @@ def parse_ibkr_activity_statement(path: Path) -> IBKRAnnualReport:
         forex_rates,
     )
 
-    # Interest (already in EUR for this account)
-    interest = _extract_interest(sections.get("Interest", []))
+    # Interest (amounts converted to EUR)
+    interest = _extract_interest(sections.get("Interest", []), forex_rates)
 
     # Open positions (values converted to EUR using year-end rates)
     holdings = _extract_open_positions(

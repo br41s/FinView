@@ -360,7 +360,7 @@ class TestOptionAssignments:
         monkeypatch.setattr(ibkr_module, "_extract_forex_rates", lambda _rows: {})
         monkeypatch.setattr(ibkr_module, "_extract_yearend_fx_rates", lambda _rows: {})
         monkeypatch.setattr(ibkr_module, "_extract_dividends", lambda *_args: [])
-        monkeypatch.setattr(ibkr_module, "_extract_interest", lambda _rows: [])
+        monkeypatch.setattr(ibkr_module, "_extract_interest", lambda *_args: [])
         monkeypatch.setattr(ibkr_module, "_extract_open_positions", lambda *_args: [])
         monkeypatch.setattr(ibkr_module, "_extract_realized_performance", lambda *_args: [])
         path = tmp_path / "ibkr.csv"
@@ -406,6 +406,58 @@ class TestForexRates:
             if d.currency == "USD":
                 assert d.exchange_rate < Decimal("1")
                 assert d.exchange_rate > Decimal("0.8")
+
+
+class TestIncompleteStatements:
+    """A statement we cannot read whole is refused, never completed with a guess."""
+
+    PERIOD = 'Statement,Data,Period,"January 1, 2023 - December 31, 2023"\n'
+    FOREX = (
+        'Trades,Data,Order,Forex,USD,EUR.USD,"2023-01-10, 10:00:00",1000,1.25,,-1250,0,,0,,\n'
+    )
+    DIVIDEND = "Dividends,Data,USD,2023-05-15,KO(US1912161007) Cash Dividend,100\n"
+    INTEREST = "Interest,Data,USD,2023-06-05,USD Credit Interest for May-2023,10\n"
+    TRADE = 'Trades,Data,Order,Stocks,USD,KO,"2023-03-01, 10:00:00",1,50,,-50,-1,,0,,O\n'
+
+    @staticmethod
+    def _parse(tmp_path, text):
+        path = tmp_path / "ibkr.csv"
+        path.write_text(text, encoding="utf-8")
+        return parse_ibkr_activity_statement(path)
+
+    @pytest.mark.parametrize("row", [DIVIDEND, INTEREST, TRADE])
+    def test_foreign_amount_without_rate_is_refused(self, tmp_path, row):
+        with pytest.raises(ValueError, match="USD pero ningún tipo de cambio"):
+            self._parse(tmp_path, self.PERIOD + row)
+
+    def test_rate_of_another_currency_does_not_count(self, tmp_path):
+        with pytest.raises(ValueError, match="GBP pero ningún tipo de cambio"):
+            self._parse(tmp_path, self.PERIOD + self.FOREX + self.DIVIDEND.replace("USD", "GBP"))
+
+    def test_foreign_amounts_convert_with_the_statement_rate(self, tmp_path):
+        parsed = self._parse(
+            tmp_path, self.PERIOD + self.FOREX + self.DIVIDEND + self.INTEREST + self.TRADE
+        )
+
+        assert parsed.fiscal_year == 2023
+        assert parsed.dividends[0].gross_amount == Decimal("80")
+        assert parsed.trades[0].gross_amount == Decimal("40")
+        interest = parsed.interest[0]
+        assert (interest.price, interest.exchange_rate) == (Decimal("10"), Decimal("0.8"))
+        assert interest.gross_amount == interest.net_amount_eur == Decimal("8")
+
+    def test_euro_only_statement_needs_no_rate(self, tmp_path):
+        parsed = self._parse(tmp_path, self.PERIOD + self.INTEREST.replace("USD", "EUR"))
+        assert parsed.interest[0].net_amount_eur == Decimal("10")
+
+    @pytest.mark.parametrize("statement", ["", "Statement,Data,Period,\n", "Statement,Data,Title,X\n"])
+    def test_missing_period_is_refused(self, tmp_path, statement):
+        with pytest.raises(ValueError, match="no indica el período"):
+            self._parse(tmp_path, statement + self.INTEREST.replace("USD", "EUR"))
+
+    def test_spanish_period_label(self, tmp_path):
+        parsed = self._parse(tmp_path, self.PERIOD.replace("Period,", "Período,"))
+        assert parsed.fiscal_year == 2023
 
 
 # ── 2025 tests (Spanish-language IBKR CSV) ───────────────────────────

@@ -44,6 +44,12 @@ replace each other:
 
 ---
 
+## IBKR Activity Statement — CSV
+
+`importers/ibkr.py` refuses what it cannot read whole, and never fills the gap with a guess:
+an amount in another currency with no Forex trade for it in the file (it used to be stored 1:1
+as euros), and a statement with no period (it used to replace the current year's import).
+
 ## IBKR direct connection — Flex Web Service
 
 `importers/ibkr_flex.py` parses an Activity Flex Query XML into the **same**
