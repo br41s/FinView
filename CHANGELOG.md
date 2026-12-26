@@ -4,6 +4,16 @@ All notable changes to FinView are documented here.
 
 ## [Unreleased]
 
+### Importar el CSV de IBKR — 2026-12-26
+
+#### Fixed
+- **Un extracto de IBKR con importes en divisa y sin tipo de cambio se rechaza** con un mensaje
+  claro. Antes los dólares se guardaban como euros, uno a uno.
+- **Un extracto sin período se rechaza.** Antes se asignaba al año en curso y sustituía lo que
+  hubiera importado de ese año.
+- Los intereses en divisa se convierten a euros con el tipo de cambio del extracto; antes se
+  guardaban sin convertir.
+
 ### Documentación al día — 2026-12-24
 
 #### Changed
