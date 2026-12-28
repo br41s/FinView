@@ -43,6 +43,14 @@ export function sparkPoints(
     .join(" ");
 }
 
+/**
+ * Where a watchlist row leads: its chart in Técnico. `add=1` is what makes that
+ * page follow the ticker when it does not yet; a plain `?ticker=` link only opens it.
+ */
+export function technicalHref(ticker: string): string {
+  return `/zonas-clave?ticker=${encodeURIComponent(ticker)}&add=1`;
+}
+
 /** Colour class for a percentage change; null stays muted. */
 export function changeClass(v: number | null): string {
   if (v === null) return "text-muted-foreground";
