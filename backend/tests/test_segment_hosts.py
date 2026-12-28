@@ -45,9 +45,12 @@ def clock(monkeypatch):
     c = Clock()
     monkeypatch.setattr(hosts, "_now", lambda: c.now)
     monkeypatch.setattr(hosts, "_sleep", c.sleep)
-    hosts._next_slot.clear()
+    state = (hosts._next_slot, hosts._failures, hosts._down_until)
+    for d in state:
+        d.clear()
     yield c
-    hosts._next_slot.clear()
+    for d in state:
+        d.clear()
 
 
 LISTING = {
@@ -143,6 +146,49 @@ def test_a_new_client_starts_open(clock):
     assert web.client().get("https://filings.xbrl.org/api/entities/X/filings").status_code == 200
 
 
+class Down(Web):
+    """filings.xbrl.org does not connect; GLEIF answers."""
+
+    down = True
+
+    def __call__(self, request: httpx.Request) -> httpx.Response:
+        if self.down and request.url.host == "filings.xbrl.org":
+            self.calls.append(str(request.url))
+            raise httpx.ConnectTimeout("no route", request=request)
+        return super().__call__(request)
+
+
+def test_a_host_that_does_not_connect_is_left_alone_across_runs_then_tried_again(clock):
+    web, url = Down(), "https://filings.xbrl.org/api/entities/X/filings"
+    http = web.client()
+    for _ in range(hosts.CONNECT_FAILURES):
+        with pytest.raises(httpx.ConnectTimeout):
+            http.get(url)
+    with pytest.raises(SourceUnavailable, match="could not be reached"):
+        http.get(url)
+    with pytest.raises(SourceUnavailable, match="could not be reached"):
+        web.client().get(url)  # the next page load, another client
+    assert web.count("filings.xbrl.org") == hosts.CONNECT_FAILURES
+    assert http.get("https://api.gleif.org/api/v1/lei-records").status_code == 200
+
+    clock.now += hosts.DOWN_SECONDS
+    web.down = False
+    assert web.client().get(url).status_code == 200
+
+
+def test_one_failed_connection_closes_nothing(clock):
+    web, url = Down(), "https://filings.xbrl.org/api/entities/X/filings"
+    http = web.client()
+    with pytest.raises(httpx.ConnectTimeout):
+        http.get(url)
+    web.down = False
+    assert http.get(url).status_code == 200
+    web.down = True
+    with pytest.raises(httpx.ConnectTimeout):  # counted from zero again
+        http.get(url)
+    assert http.closed == set()
+
+
 # ── lookups shared by the readers ────────────────────────────────────
 
 
@@ -212,6 +258,22 @@ def test_a_429_stops_esef_for_the_run_writes_nothing_and_the_us_isin_still_runs(
     assert [r.message for r in caplog.records if "left for the next run" in r.message] == [
         "[segments] 2 ISINs left for the next run: filings.xbrl.org answered 429"
     ]
+
+
+def test_an_outage_costs_two_requests_not_one_per_isin(db, world, monkeypatch, caplog):
+    web = Down()
+    monkeypatch.setattr(esef, "client", web.client)
+
+    assert refresh.refresh(db, HOLDINGS, 30) == {"checked": 1, "pending": 3}
+    assert web.count("filings.xbrl.org") == 2
+    assert {c.isin for c in db.query(SegmentCheck).all()} == {"US0000000001"}
+    assert "[segments] 1 ISINs left for the next run: filings.xbrl.org could not be reached" in [
+        r.message for r in caplog.records
+    ]
+
+    # The next visit finds it closed: nothing is asked of it, the rest carries on.
+    refresh.refresh(db, HOLDINGS, 30)
+    assert web.count("filings.xbrl.org") == 2
 
 
 def test_a_429_is_never_cached_so_the_next_run_reads_the_issuer(db, world, monkeypatch):

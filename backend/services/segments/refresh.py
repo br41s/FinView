@@ -81,15 +81,13 @@ class Sources:
 
     def report_deferred(self, reader: str, deferred: int) -> None:
         """One line instead of one per ISIN: what the closed hosts left for the next run."""
-        closed = sorted(
-            set(getattr(self.sec, "closed", ())) | set(getattr(self.esef, "closed", ()))
-        )
+        closed = {**getattr(self.sec, "reasons", {}), **getattr(self.esef, "reasons", {})}
         if deferred and closed:
             logger.warning(
-                "[%s] %d ISINs left for the next run: %s answered 429",
+                "[%s] %d ISINs left for the next run: %s",
                 reader,
                 deferred,
-                ", ".join(closed),
+                ", ".join(f"{host} {why}" for host, why in sorted(closed.items())),
             )
 
 
