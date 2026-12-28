@@ -428,7 +428,7 @@ La cantidad abierta y el coste de cada ISIN salen de `portfolio_service.get_open
 ## 10. Tests
 
 ```bash
-# Todos los tests (1880; 148 se saltan sin los ficheros reales de broker en files/)
+# Todos los tests (1902; 148 se saltan sin los ficheros reales de broker en files/)
 pytest backend/tests/ -v
 
 # Solo un módulo
