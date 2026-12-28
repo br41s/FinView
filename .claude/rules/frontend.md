@@ -174,6 +174,10 @@ intent, not a gap.
 `/options` expands that watchlist row, `/zonas-clave` selects the ticker, and
 `/geo-intel` selects the newest signal affecting it. An unmatched ticker is a
 silent no-op everywhere (URLs go stale, and a thrown error would be worse).
+The exception is asked for by name: a dashboard watchlist row links to
+`/zonas-clave?ticker=X&add=1` (`technicalHref`), and that page then follows an unfollowed
+ticker and shows it. It drops `add` from the URL before the request, so a reload cannot
+bring back a ticker the user has just removed.
 
 ### Landing page garden game
 - `components/GardenGame` sits under the hero on `/`. Idle, it is an animation (demo mode:

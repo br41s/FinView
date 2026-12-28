@@ -189,6 +189,13 @@ def test_enable_zonas_creates_single_child(db):
     assert _followed(db, "AAPL").zonas_enabled
 
 
+def test_enable_zonas_inherits_the_name_already_followed(db):
+    svc.enable_watch(db, 1, "AAPL", "Apple")
+    _, child = svc.enable_zonas(db, 1, "AAPL")
+    db.commit()
+    assert child.name == "Apple"
+
+
 def test_disable_zonas_cascades_analyses_and_prunes(db):
     _, child = svc.enable_zonas(db, 1, "AAPL")
     db.add(ZonasClaveAnalysis(watchlist_item_id=child.id, zones="[]"))

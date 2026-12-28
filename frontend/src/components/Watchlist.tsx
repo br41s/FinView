@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { Plus, X } from "lucide-react";
 import { api } from "@/lib/api";
 import type { WatchItem, WatchQuote, WatchRange } from "@/lib/api";
@@ -13,6 +14,7 @@ import {
   quotesStatus,
   sortWatchRows,
   sparkPoints,
+  technicalHref,
   WATCH_SORTS,
   type WatchSort,
 } from "@/lib/watchlist";
@@ -414,38 +416,45 @@ export function Watchlist() {
               return (
                 <li
                   key={item.id}
-                  className="group flex items-center gap-3 py-2.5"
+                  className="group flex items-center gap-1"
                 >
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
-                    {initials}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">{displayName}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {item.ticker}
-                      {priceDate && ` · precio del ${priceDate}`}
-                    </p>
-                  </div>
-                  <svg
-                    className={`hidden shrink-0 sm:block ${sparkColor}`}
-                    width={96}
-                    height={32}
-                    viewBox="0 0 96 32"
-                    aria-hidden="true"
+                  <Link
+                    href={technicalHref(item.ticker)}
+                    prefetch={false}
+                    title={`Ver ${item.ticker} en Técnico`}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-1 py-2.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <polyline
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth={1.5}
-                      points={sparkPoints(q?.spark ?? [], 96, 32)}
-                    />
-                  </svg>
-                  <div className="shrink-0 text-right tabular-nums">
-                    <p className="text-sm">{price}</p>
-                    <p className={`text-xs ${changeClass(change)}`}>
-                      {change === null ? "—" : formatChange(change)}
-                    </p>
-                  </div>
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium text-muted-foreground">
+                      {initials}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{displayName}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {item.ticker}
+                        {priceDate && ` · precio del ${priceDate}`}
+                      </p>
+                    </div>
+                    <svg
+                      className={`hidden shrink-0 sm:block ${sparkColor}`}
+                      width={96}
+                      height={32}
+                      viewBox="0 0 96 32"
+                      aria-hidden="true"
+                    >
+                      <polyline
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={1.5}
+                        points={sparkPoints(q?.spark ?? [], 96, 32)}
+                      />
+                    </svg>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className="text-sm">{price}</p>
+                      <p className={`text-xs ${changeClass(change)}`}>
+                        {change === null ? "—" : formatChange(change)}
+                      </p>
+                    </div>
+                  </Link>
                   <Button
                     variant="ghost"
                     size="icon-sm"
