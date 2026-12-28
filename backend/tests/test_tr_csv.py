@@ -137,6 +137,50 @@ def test_a_liquidation_does_not_net_a_real_spin_off(tmp_path):
     assert _spinoffs(report) == {RIGHTS: Decimal("175")}
 
 
+# ── bonds paid back at maturity ──────────────────────────────────────
+
+BOND = "DE000A30WFV1"   # Deutsche Pfandbriefbank 4,375 % 22/26
+
+
+def _bond_buy(qty="1000"):
+    return _row("2025-02-03", "TRADING", "BUY", BOND, qty, "Aug. 2026", "0.99", "-990")
+
+
+def _maturity(category="CORPORATE_ACTION", shares="", amount="", type_="FINAL_MATURITY",
+              day="2026-08-28"):
+    return _row(day, category, type_, BOND, shares, "Aug. 2026", amount=amount)
+
+
+def _sells(report):
+    return [(t.trade_date.isoformat(), t.isin, t.quantity, t.net_amount_eur)
+            for t in report.transactions if t.tx_type is TxType.SELL]
+
+
+SHARES_OUT = _maturity(shares="-1000")
+CASH_IN = _maturity("CASH", amount="1000")
+
+
+@pytest.mark.parametrize("pair", [[SHARES_OUT, CASH_IN], [CASH_IN, SHARES_OUT]])
+def test_a_matured_bond_is_sold_for_the_cash_received(tmp_path, pair):
+    report = parse_tr_csv(_write(tmp_path, [_bond_buy(), *pair]))
+
+    assert _sells(report) == [("2026-08-28", BOND, Decimal("1000"), Decimal("1000"))]
+
+
+@pytest.mark.parametrize("half", [SHARES_OUT, CASH_IN])
+def test_half_a_maturity_is_not_booked(tmp_path, half):
+    """Bonds out with no cash would be a sale for zero: a loss that never happened."""
+    assert _sells(parse_tr_csv(_write(tmp_path, [_bond_buy(), half]))) == []
+
+
+def test_a_cancelled_maturity_leaves_the_bond_held(tmp_path):
+    rows = [_bond_buy(), SHARES_OUT, CASH_IN,
+            _maturity(shares="1000", type_="FINAL_MATURITY_CANCELLED"),
+            _maturity("CASH", amount="-1000")]
+
+    assert _sells(parse_tr_csv(_write(tmp_path, rows))) == []
+
+
 # ── through the import ───────────────────────────────────────────────
 
 
@@ -164,3 +208,15 @@ def test_imported_cashed_out_rights_leave_no_position_and_no_warning(db, tmp_pat
     assert not db.query(DataIssue).filter(
         DataIssue.isin == RIGHTS, DataIssue.issue_type == "missing_cost_basis"
     ).count()
+
+
+def test_an_imported_matured_bond_is_no_longer_a_position(db, tmp_path):
+    user = User(email="t@example.com", name="T", password_hash="x")
+    db.add(user)
+    db.flush()
+    path = _write(tmp_path, [_buy(), _bond_buy(), SHARES_OUT, CASH_IN])
+
+    import_tr_csv_report(db, parse_tr_csv(path), "h" * 64, "tx.csv", user.id)
+
+    positions = portfolio_service.get_open_positions(db, user.id, skip_prices=True)
+    assert {p.isin for p in positions} == {SHARES}

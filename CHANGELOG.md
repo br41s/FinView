@@ -4,6 +4,12 @@ All notable changes to FinView are documented here.
 
 ## [Unreleased]
 
+### Posiciones que ya no existen — 2026-12-28
+
+#### Fixed
+- **ONEOK vuelve a tener precio**: cambió de ISIN al reorganizarse el 10 de septiembre de 2026.
+- **Un bono que vence se cierra** al importar el CSV de Trade Republic; antes seguía abierto.
+
 ### Cartera rápida y arranque más corto — 2026-12-28
 
 #### Changed

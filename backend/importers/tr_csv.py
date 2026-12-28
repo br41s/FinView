@@ -169,6 +169,11 @@ def _build_spinoff(row: dict) -> ParsedTransaction | None:
 
 _RIGHTS_DISTRIBUTION = ("CORPORATE_ACTION", "INTERMEDIATE_SECURITIES_DISTRIBUTION")
 _RIGHTS_LIQUIDATION = ("CORPORATE_ACTION", "LIQUIDATION_DIVIDEND")
+_MATURITY_ROWS = {
+    ("CORPORATE_ACTION", "FINAL_MATURITY"),            # the bonds leave: shares, no amount
+    ("CORPORATE_ACTION", "FINAL_MATURITY_CANCELLED"),  # and come back
+    ("CASH", "FINAL_MATURITY"),                        # the money: amount, no shares
+}
 
 _BUILDERS = {
     ("TRADING", "BUY"): lambda r: _build_trading(r, is_buy=True),
@@ -185,6 +190,7 @@ def _iter_rows(path: Path) -> list[ParsedTransaction]:
     out: list[ParsedTransaction] = []
     rights: dict[str, list[int]] = {}       # rights ISIN → its distributions in `out`
     liquidated: dict[str, Decimal] = {}     # rights ISIN → quantity cashed out
+    matured: dict[tuple[str, date], list[dict]] = {}
     with path.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             key = ((row.get("category") or "").strip(), (row.get("type") or "").strip())
@@ -194,6 +200,11 @@ def _iter_rows(path: Path) -> list[ParsedTransaction]:
                     qty = abs(_dec(row.get("shares")))
                     liquidated[isin] = liquidated.get(isin, Decimal("0")) + qty
                 continue
+            if key in _MATURITY_ROWS:
+                isin = (row.get("symbol") or "").strip()
+                if isin:
+                    matured.setdefault((isin, _parse_date(row)), []).append(row)
+                continue
             builder = _BUILDERS.get(key)
             if builder is None:
                 continue
@@ -202,7 +213,34 @@ def _iter_rows(path: Path) -> list[ParsedTransaction]:
                 if key == _RIGHTS_DISTRIBUTION:
                     rights.setdefault(tx.isin, []).append(len(out))
                 out.append(tx)
+    out.extend(tx for rows in matured.values() if (tx := _build_maturity(rows)) is not None)
     return _net_liquidated_rights(out, rights, liquidated)
+
+
+def _build_maturity(rows: list[dict]) -> ParsedTransaction | None:
+    """A bond paid back at maturity, booked as a SELL for the money received.
+
+    TR writes it as two rows with the same ISIN and date: one takes the bonds out, the
+    other brings the cash in. A cancelled maturity adds the opposite pair, so *rows*
+    (one ISIN, one day) are added up. Without both halves nothing is booked: the bond
+    stays visible as a position instead of being sold for zero.
+    """
+    shares = -sum((_dec(r.get("shares")) for r in rows), Decimal("0"))
+    amount = sum((_dec(r.get("amount")) for r in rows), Decimal("0"))
+    if shares <= 0 or amount <= 0:
+        return None
+    costs = sum((abs(_dec(r.get("fee"))) + abs(_dec(r.get("tax"))) for r in rows), Decimal("0"))
+    return _build_trading(
+        {
+            **rows[0],
+            "shares": str(shares),
+            "price": str((amount + costs) / shares),
+            "amount": str(amount),
+            "fee": str(costs),
+            "tax": "",
+        },
+        is_buy=False,
+    )
 
 
 def _net_liquidated_rights(
