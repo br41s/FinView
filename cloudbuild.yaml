@@ -81,7 +81,10 @@ steps:
       # later build would have inherited it. gen2 measured no faster (2026-11-18).
       - --execution-environment=gen1
       - --timeout=1800
-      - --startup-probe=httpGet.path=/api/health/ready,httpGet.port=8080,initialDelaySeconds=0,timeoutSeconds=5,periodSeconds=10,failureThreshold=24
+      # Every second, not every 10: Cloud Run sends the visitor's request only after a
+      # probe passes, and an app ready at 11 s waited for the probe at 20 s on nearly
+      # every cold start (logs, 2026-12-27/28). Same 240 s allowance to start.
+      - --startup-probe=httpGet.path=/api/health/ready,httpGet.port=8080,initialDelaySeconds=0,timeoutSeconds=1,periodSeconds=1,failureThreshold=240
       - --update-env-vars=FINVIEW_ENV=production,FINVIEW_REQUEST_SCOPED_RUNTIME=true
       - --quiet
 

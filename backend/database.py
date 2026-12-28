@@ -1,5 +1,6 @@
 import logging
 import os
+import threading
 from datetime import datetime, timezone
 from typing import Annotated
 
@@ -35,6 +36,28 @@ engine = create_engine(
     **engine_kwargs,
 )
 SessionLocal = sessionmaker(bind=engine)
+
+
+def open_first_connection() -> threading.Thread | None:
+    """On Cloud Run, connect to the database while the rest of the app is still importing.
+
+    The first connection takes about a second (Neon may be asleep), nearly all of it
+    waiting, and the startup needs one as soon as the imports end. It goes back to the
+    pool, where `ensure_schema` finds it. A failure is only logged: whoever needs the
+    database next opens its own connection and reports the real error.
+    """
+    if not os.environ.get("K_REVISION"):
+        return None
+
+    def connect() -> None:
+        try:
+            engine.connect().close()
+        except SQLAlchemyError:
+            _logger.warning("The early database connection failed", exc_info=True)
+
+    thread = threading.Thread(target=connect, daemon=True, name="first-db-connection")
+    thread.start()
+    return thread
 
 
 def get_db() -> Session:

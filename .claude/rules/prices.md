@@ -54,3 +54,12 @@ paths:
   yfinance is imported, and with one CPU it fetches ticker after ticker. An int passed to
   `yahoo_budget.download(threads=)` gets a real pool of that size. Test the peak concurrency,
   not the argument.
+- **A portfolio valuation downloads once.** Cartera, the dashboard and Mundo vivo used to value it
+  in parallel, each fetching the same ~78 tickers one after another within its own budget: 34-56 s,
+  and 48-69 tickers still unpriced on 2026-12-28 (Cloud Run logs). Now `_FETCH_LOCK` lets one
+  request download while the others wait and read what it cached, 8 at a time. The first batch is 3
+  tickers and the next ones 24 only while Yahoo answers fast, so a stalled Yahoo costs one small batch.
+- What Yahoo has no price for is remembered in memory (`_unpriced`): 10 minutes if it answered, 30 s
+  if it did not. Never written to the database: a failure must not outlive the instance.
+- `GET /portfolio/overview?stored=true` never calls Yahoo. It uses the last single day in
+  `price_cache` (`get_last_prices`), never a mix of dates, and says which in `prices_as_of`.

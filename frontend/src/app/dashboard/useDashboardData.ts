@@ -157,9 +157,6 @@ export function useDashboardData() {
     const seq = ++loadSeq.current;
     const isCurrent = () => seq === loadSeq.current;
 
-    // Fire-and-forget: warm price cache in background so portfolio/options load fast
-    api.portfolio.warmPrices();
-
     void loadSecondary(target, (part) => {
       if (isCurrent()) setSecondary((prev) => ({ ...prev, ...part }));
     }).then(() => {
@@ -211,6 +208,12 @@ export function useDashboardData() {
   useEffect(() => {
     load(year);
   }, [load, year]);
+
+  // Fire-and-forget, after the page's own requests: today's prices, so Cartera and
+  // Opciones find them. Once per visit: they do not change with the year.
+  useEffect(() => {
+    void api.portfolio.warmPrices();
+  }, []);
 
   return { year, selectYear, reload, core, secondary, loading, secondaryLoading, error };
 }

@@ -6,6 +6,7 @@ import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { pricesNote } from "@/lib/portfolioPrices";
 import {
   nextSort,
   visiblePositions,
@@ -28,13 +29,20 @@ const MOBILE_SORTS: { key: PositionSortKey; label: string }[] = [
 /** The positions with their search box and sort, as a table or as cards. */
 export function PositionsCard({
   positions,
+  pricesAsOf,
   onRetryPrices,
   ...rest
-}: Readonly<Omit<PositionsListProps, "sort" | "onSort"> & { onRetryPrices: () => void }>) {
+}: Readonly<
+  Omit<PositionsListProps, "sort" | "onSort"> & {
+    pricesAsOf: string | null;
+    onRetryPrices: () => void;
+  }
+>) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<PositionSort | null>(null);
   const visible = useMemo(() => visiblePositions(positions, query, sort), [positions, query, sort]);
   const filtered = visible.length !== positions.length;
+  const note = pricesNote(pricesAsOf, rest.priceState);
 
   return (
     <Card>
@@ -71,15 +79,17 @@ export function PositionsCard({
             ))}
           </select>
         </div>
-        {rest.priceState === "failed" && (
+        {note && (
           <div
             role="status"
             className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
           >
-            No se pudieron cargar los precios actuales.
-            <Button variant="outline" size="sm" onClick={onRetryPrices}>
-              Reintentar
-            </Button>
+            {note}
+            {rest.priceState === "failed" && (
+              <Button variant="outline" size="sm" onClick={onRetryPrices}>
+                Reintentar
+              </Button>
+            )}
           </div>
         )}
       </CardHeader>

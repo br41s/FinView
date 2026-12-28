@@ -8,7 +8,9 @@ from backend.api.auth import CurrentUser
 from backend.config import settings
 from backend.database import DbSession, SessionLocal
 from backend.services.portfolio_service import (
+    Position,
     get_open_positions,
+    get_portfolio_overview,
     get_portfolio_summary,
     get_position_detail,
 )
@@ -60,28 +62,44 @@ def warm_prices(user: CurrentUser):
     return {"status": "warming"}
 
 
+def _position_out(p: Position) -> dict:
+    return {
+        "isin": p.isin,
+        "ticker": p.ticker,
+        "name": p.name,
+        "country": p.country,
+        "broker": p.broker,
+        "quantity": float(round(p.quantity, 6)),
+        "avg_cost_eur": float(round(p.avg_cost_eur, 4)) if p.avg_cost_eur is not None else None,
+        "total_cost_eur": float(round(p.total_cost_eur, 2)) if p.total_cost_eur is not None else None,
+        "current_price_eur": float(round(p.current_price_eur, 4)) if p.current_price_eur is not None else None,
+        "market_value_eur": float(round(p.market_value_eur, 2)) if p.market_value_eur is not None else None,
+        "unrealized_pl_eur": float(round(p.unrealized_pl_eur, 2)) if p.unrealized_pl_eur is not None else None,
+        "unrealized_pl_pct": float(round(p.unrealized_pl_pct, 2)) if p.unrealized_pl_pct is not None else None,
+        "weight_pct": float(round(p.weight_pct, 2)) if p.weight_pct is not None else None,
+    }
+
+
+@router.get("/overview")
+def portfolio_overview(db: DbSession, user: CurrentUser, stored: bool = False):
+    """Positions and totals together, with the day their prices are from.
+
+    `stored=true` answers at once with the last known prices. Without it, today's prices
+    are asked of Yahoo for whatever has none yet.
+    """
+    positions, summary, as_of = get_portfolio_overview(db, user.id, stored=stored)
+    return {
+        "positions": [_position_out(p) for p in positions],
+        "summary": summary,
+        "prices_as_of": as_of,
+    }
+
+
 @router.get("/positions")
 def list_positions(db: DbSession, user: CurrentUser, skip_prices: bool = False):
     """Get all open positions with live prices and P&L."""
     positions = get_open_positions(db, user.id, skip_prices=skip_prices)
-    return [
-        {
-            "isin": p.isin,
-            "ticker": p.ticker,
-            "name": p.name,
-            "country": p.country,
-            "broker": p.broker,
-            "quantity": float(round(p.quantity, 6)),
-            "avg_cost_eur": float(round(p.avg_cost_eur, 4)) if p.avg_cost_eur is not None else None,
-            "total_cost_eur": float(round(p.total_cost_eur, 2)) if p.total_cost_eur is not None else None,
-            "current_price_eur": float(round(p.current_price_eur, 4)) if p.current_price_eur is not None else None,
-            "market_value_eur": float(round(p.market_value_eur, 2)) if p.market_value_eur is not None else None,
-            "unrealized_pl_eur": float(round(p.unrealized_pl_eur, 2)) if p.unrealized_pl_eur is not None else None,
-            "unrealized_pl_pct": float(round(p.unrealized_pl_pct, 2)) if p.unrealized_pl_pct is not None else None,
-            "weight_pct": float(round(p.weight_pct, 2)) if p.weight_pct is not None else None,
-        }
-        for p in positions
-    ]
+    return [_position_out(p) for p in positions]
 
 
 @router.get("/summary")

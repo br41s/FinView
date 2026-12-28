@@ -48,7 +48,7 @@ export function useZonasClave() {
   // U1: load portfolio tickers for quick-add suggestions (non-blocking)
   useEffect(() => {
     api.portfolio
-      .positions(true)
+      .positions()
       .then((pos) => {
         const held = pos as { ticker: string | null; isin: string; name: string }[];
         setSuggestions(

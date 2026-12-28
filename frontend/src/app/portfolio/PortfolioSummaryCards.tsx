@@ -22,9 +22,11 @@ interface PortfolioSummaryCardsProps {
 // means the backend refused to publish a partial figure, and the cards render
 // "—" plus the reason instead of a subtotal.
 export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryCardsProps) {
-  // After a failed price load the totals are null, so the cards say "—" and why.
+  // A total built on the last known prices shows at once; one that is missing may still
+  // arrive with the refresh, and only then do the cards say "—" and why.
   const settled = priceState !== "loading";
   const plKnown = summary.unrealized_pl != null;
+  const valueKnown = summary.total_market_value != null;
   const plPositive = (summary.unrealized_pl ?? 0) >= 0;
   const plColor = !plKnown
     ? "text-muted-foreground"
@@ -43,7 +45,7 @@ export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryC
           <Wallet className="h-4 w-4 text-muted-foreground" />
         </CardHeader>
         <CardContent>
-          {settled ? (
+          {settled || valueKnown ? (
             <>
               <div className="text-2xl font-bold fv-sensitive">
                 {summary.total_market_value != null ? `${fmt(summary.total_market_value)} €` : "—"}
@@ -67,14 +69,14 @@ export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryC
           <CardTitle className="text-sm font-medium">
             Rentabilidad
           </CardTitle>
-          {settled ? (
+          {settled || plKnown ? (
             <PlIcon className={`h-4 w-4 ${plColor}`} />
           ) : (
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           )}
         </CardHeader>
         <CardContent>
-          {settled ? (
+          {settled || plKnown ? (
             <>
               <div className={`text-2xl font-bold fv-sensitive ${plColor}`}>
                 {plKnown && plPositive ? "+" : ""}

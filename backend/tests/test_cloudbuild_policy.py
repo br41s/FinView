@@ -69,6 +69,21 @@ def test_deploy_is_request_billed_bounded_and_fail_closed():
     ) in deploy_args
 
 
+def test_the_startup_probe_runs_every_second():
+    """Nobody is served until a probe passes. At one every 10 s, an app ready at 11 s was
+    served at 20 s (production, 2026-12-28). Cloud Run wants timeout <= period."""
+    [flag] = [
+        a for a in _step("--revision-suffix=$SHORT_SHA-$BUILD_ID")["args"]
+        if a.startswith("--startup-probe=")
+    ]
+    probe = dict(kv.split("=") for kv in flag.removeprefix("--startup-probe=").split(","))
+
+    assert probe["httpGet.path"] == "/api/health/ready"
+    assert (probe["periodSeconds"], probe["timeoutSeconds"]) == ("1", "1")
+    # The time a start is allowed before the revision is given up.
+    assert int(probe["periodSeconds"]) * int(probe["failureThreshold"]) == 240
+
+
 def test_each_build_gets_its_own_revision_name():
     """A re-run of the same commit must not land on the revision a failed build left.
 

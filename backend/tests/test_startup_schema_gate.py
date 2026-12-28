@@ -127,3 +127,36 @@ def test_stamped_revision_is_none_without_the_table(monkeypatch):
     _fresh_engine(monkeypatch)
 
     assert database._stamped_revision() is None
+
+
+# ── the first connection, opened while the app imports ──
+
+
+def test_the_first_connection_is_opened_early_only_on_cloud_run(monkeypatch):
+    opened = []
+
+    class Engine:
+        def connect(self):
+            opened.append(True)
+            return self
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(database, "engine", Engine())
+    monkeypatch.delenv("K_REVISION", raising=False)
+    assert database.open_first_connection() is None
+
+    monkeypatch.setenv("K_REVISION", "rev-a")
+    database.open_first_connection().join(5)
+    assert opened == [True]
+
+
+def test_a_failed_early_connection_does_not_stop_the_start(monkeypatch, caplog):
+    unreachable = create_engine("sqlite:////no/such/folder/x.db")
+    monkeypatch.setattr(database, "engine", unreachable)
+    monkeypatch.setenv("K_REVISION", "rev-a")
+
+    with caplog.at_level(logging.WARNING):
+        database.open_first_connection().join(5)
+    assert "early database connection failed" in caplog.text

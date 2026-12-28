@@ -73,7 +73,7 @@ function PortfolioContent() {
   // Called after the two badge effects on purpose: effects run in declaration
   // order, so this keeps the mount-time fetch order zonas → geo → portfolio
   // → OHLC exactly as it was when everything was inline.
-  const { positions, summary, loading, error, priceState, retry, retryPrices } =
+  const { positions, summary, pricesAsOf, loading, error, priceState, retry, retryPrices } =
     usePortfolioData();
   const pricesSettled = priceState !== "loading";
   const {
@@ -114,7 +114,7 @@ function PortfolioContent() {
       <PageHeader
         icon={Briefcase}
         title="Cartera"
-        subtitle="Posiciones abiertas con precios en tiempo real"
+        subtitle="Posiciones abiertas y su valor de mercado"
         current="/portfolio"
         privacy={privacy}
         onTogglePrivacy={togglePrivacy}
@@ -157,6 +157,7 @@ function PortfolioContent() {
             <PositionsCard
               positions={positions}
               priceState={priceState}
+              pricesAsOf={pricesAsOf}
               onRetryPrices={retryPrices}
               expandedIsin={expandedIsin}
               details={details}

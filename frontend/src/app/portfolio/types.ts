@@ -2,13 +2,14 @@
  * Portfolio page response types, transaction display constants and the
  * props shared by the two positions-list renderings.
  *
- * They lived at the top of page.tsx; nothing outside the portfolio page has
- * ever referenced them (`src/lib/types.ts` has no equivalent shapes).
+ * They lived at the top of page.tsx; outside the portfolio page only `api.ts`
+ * refers to them (`src/lib/types.ts` has no equivalent shapes).
  */
 
 import type { OhlcBar } from "@/lib/api";
 import type { ChartScope } from "@/lib/chartMarkers";
 import type { GeoSignal } from "@/lib/geo";
+import type { PriceState } from "@/lib/portfolioPrices";
 import type { PositionSort, PositionSortKey } from "@/lib/positionsView";
 
 export interface Position {
@@ -27,8 +28,7 @@ export interface Position {
   weight_pct: number | null;
 }
 
-/** Live prices arrive after the positions, or not at all. */
-export type PriceState = "loading" | "ready" | "failed";
+export type { PriceState };
 
 export interface Summary {
   total_positions: number;
@@ -40,6 +40,13 @@ export interface Summary {
   unrealized_pl_pct: number | null;
   cost_basis_complete: boolean;
   valuation_complete: boolean;
+}
+
+/** `GET /portfolio/overview`: positions and totals built on prices of one day. */
+export interface Overview {
+  positions: Position[];
+  summary: Summary;
+  prices_as_of: string | null;
 }
 
 export interface AccountBreakdown {

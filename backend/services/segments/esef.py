@@ -93,7 +93,8 @@ class Report:
 
 
 def client() -> httpx.Client:
-    return Client(timeout=30.0, follow_redirects=True)
+    # A report may take 30 s to read; a host that does not even connect in 10 s is down.
+    return Client(timeout=httpx.Timeout(30.0, connect=10.0), follow_redirects=True)
 
 
 def _once(http: httpx.Client, key: tuple, fetch):

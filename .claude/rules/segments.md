@@ -151,6 +151,9 @@ time.
   written, same as any failed request); the next ones whose host is closed are counted and
   logged once per reader (`N ISINs left for the next run`), not tried. The other host
   carries on: US ISINs read from the SEC while ESEF waits for the next night.
+- **A host that cannot be reached is left alone too**: after 2 connection failures in a row, for
+  10 minutes and across requests (`CONNECT_FAILURES`, `DOWN_SECONDS`). With filings.xbrl.org down on
+  2026-12-26, one visit to Cartera spent 43-64 s in each of five refresh requests.
 - **`refresh.Sources`** is the run's two clients. The cron opens one and passes it to both
   readers, so the AI reader inherits a closed host and the segment reader's lookups: ISIN →
   LEI and LEI → latest filing are remembered on the client (`esef._once`), so an issuer both

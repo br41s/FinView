@@ -283,6 +283,36 @@ def test_with_a_budget_prices_are_chunked(clock, yahoo):
     assert len(out) == 10
 
 
+def test_real_threads_get_bigger_batches_while_yahoo_answers_quickly(clock, yahoo):
+    budget = Budget(GEO_CYCLE_SECONDS, "test")
+    out = prices._fetch_yahoo_prices([f"S{i}" for i in range(40)], budget=budget, threads=8)
+
+    # A small one first, to find out; then enough to keep eight threads busy.
+    assert [len(c) for c in yahoo] == [3, 24, 13]
+    assert len(out) == 40
+
+
+def test_a_slow_batch_goes_back_to_small_ones(clock, monkeypatch):
+    import yfinance
+
+    calls: list[int] = []
+
+    def _download(tickers, **kwargs):
+        calls.append(len(list(tickers)))
+        clock.advance(20.0 if len(calls) == 2 else 1.0)
+        return object()
+
+    monkeypatch.setattr(yfinance, "download", _download)
+    monkeypatch.setattr(prices, "_monotonic", clock.monotonic)
+    monkeypatch.setattr(prices, "_last_closes", lambda _d, g, *_: dict.fromkeys(g, 1.0))
+
+    prices._fetch_yahoo_prices(
+        [f"S{i}" for i in range(40)], budget=Budget(GEO_CYCLE_SECONDS, "test"), threads=8
+    )
+
+    assert calls == [3, 24, 3, 10]
+
+
 def test_chunks_stop_once_the_budget_is_spent(clock, monkeypatch):
     """A stalled chunk costs ~120s, so 120s of allowance buys one, then stops."""
     import yfinance
@@ -351,7 +381,7 @@ def test_the_portfolio_fetch_is_bounded_and_chunked(clock, monkeypatch):
 
     monkeypatch.setattr(yfinance, "download", _stalled_download)
     monkeypatch.setattr(prices, "_last_closes", lambda _d, g, *_: dict.fromkeys(g, 1.0))
-    monkeypatch.setattr(prices, "_resolve_ticker", lambda isin, _db: isin)
+    monkeypatch.setattr(prices, "_resolve_tickers", lambda isins, _db: {i: i for i in isins})
     monkeypatch.setattr(prices.exchange_rates, "get_rate", lambda _c, _d: Decimal("1"))
 
     engine = create_engine("sqlite:///:memory:")

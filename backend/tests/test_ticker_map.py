@@ -140,12 +140,12 @@ def test_the_effective_map_applies_the_same_precedence_as_resolve(db):
 
 def test_a_learned_ticker_makes_prices_fetchable(db, monkeypatch):
     """The whole point: an ISIN outside the curated map used to be a dead end."""
-    assert prices._resolve_ticker(UNKNOWN_ISIN, db) is None
+    assert prices._resolve_tickers([UNKNOWN_ISIN], db) == {}
 
     ticker_map.remember(db, UNKNOWN_ISIN, "AAPL")
     db.flush()
 
-    assert prices._resolve_ticker(UNKNOWN_ISIN, db) == "AAPL"
+    assert prices._resolve_tickers([UNKNOWN_ISIN], db) == {UNKNOWN_ISIN: "AAPL"}
 
     monkeypatch.setattr(prices, "_fetch_yahoo_prices", lambda _t, **_kw: {"AAPL": 190.0})
     monkeypatch.setattr(prices.exchange_rates, "get_rate", lambda _c, _d: Decimal("2"))
@@ -163,7 +163,7 @@ def test_the_price_cache_fallback_still_works(db):
     ))
     db.flush()
 
-    assert prices._resolve_ticker(UNKNOWN_ISIN, db) == "LEGACY"
+    assert prices._resolve_tickers([UNKNOWN_ISIN], db) == {UNKNOWN_ISIN: "LEGACY"}
 
 
 def test_the_ticker_map_wins_over_a_stale_cache_row(db):
@@ -176,7 +176,7 @@ def test_the_ticker_map_wins_over_a_stale_cache_row(db):
     ticker_map.remember(db, UNKNOWN_ISIN, "AAPL", source=ticker_map.MANUAL)
     db.flush()
 
-    assert prices._resolve_ticker(UNKNOWN_ISIN, db) == "AAPL"
+    assert prices._resolve_tickers([UNKNOWN_ISIN], db) == {UNKNOWN_ISIN: "AAPL"}
 
 
 @pytest.mark.parametrize(
@@ -336,6 +336,7 @@ def test_a_missed_lookup_is_not_stored_and_is_asked_again(db, yahoo, monkeypatch
 
     # Tomorrow: the curated ISIN needs a price again, so the lookup rides along.
     db.query(PriceCache).delete()
+    prices._unpriced.clear()  # remembered for minutes, not until tomorrow
     yahoo[UNKNOWN_ISIN] = _info("AAPL", "USD")
 
     assert prices.fetch_and_cache_prices(db, [CURATED_ISIN, UNKNOWN_ISIN])[UNKNOWN_ISIN]

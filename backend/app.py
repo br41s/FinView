@@ -5,8 +5,14 @@ import os
 import time
 from contextlib import asynccontextmanager
 
+from backend.database import open_first_connection
+
+open_first_connection()  # before the slow imports below, so it runs alongside them
+
+# ruff: noqa: E402
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
@@ -178,6 +184,9 @@ app = FastAPI(
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, rate_limited)
 app.add_middleware(SlowAPIMiddleware)
+# Some answers are large and repetitive JSON (one Zonas Clave ticker is 488 KB, the geo
+# signals 297 KB).
+app.add_middleware(GZipMiddleware, minimum_size=2000, compresslevel=5)
 
 app.add_middleware(
     CORSMiddleware,
