@@ -108,7 +108,9 @@ the Zonas Clave / geo badge state and `handleAddToZonas`. Beside it: `types.ts`
 `PositionDetailPanel.tsx` (the expanded row, shared by desktop and mobile),
 `PositionsCard.tsx` (search, sort and the failed-prices notice; the rules are in
 `src/lib/positionsView.ts`), `PositionsTable.tsx` / `PositionsMobileList.tsx` (same
-`PositionsListProps`, no context; what both draw is in `positionCells.tsx`), `usePortfolioData.ts` (two-phase load + retry) and `usePositionDetails.ts`
+`PositionsListProps`, no context; what both draw is in `positionCells.tsx`), `usePortfolioData.ts` (stored overview
+first, then the refresh, once more if some prices are still missing; a failed refresh keeps the stored
+ones; wording in `src/lib/portfolioPrices.ts`) and `usePositionDetails.ts`
 (expand state, detail cache, OHLC cache, chart scope), and `ExposureCharts.tsx` +
 `useExposure.ts` (sector/region bars from annual reports; loads once prices are in,
 then steps `POST /portfolio/exposure/refresh` while it makes progress — see
@@ -481,7 +483,7 @@ del …". Phase 2 has begun: the daily move and the last 30 days' events are rea
 ## What the vitest suite covers
 
 `src/lib/`
-(`aiExposure`, `brokerSync`, `exposure`, `optionsWatchlistSync`, `optionsWatchlistRows`, `portfolioValues`, `positionsView`, `apiError`, `bestEffort`,
+(`aiExposure`, `brokerSync`, `exposure`, `optionsWatchlistSync`, `optionsWatchlistRows`, `portfolioPrices`, `portfolioValues`, `positionsView`, `apiError`, `bestEffort`,
 `format`, `geoHealth`, `geo` — accuracy line, tradability hint, scope label, chained thesis, tier grouping, ladder badge)
 plus `src/app/zonas-clave/zonas.test.ts` (scopes, search and analysis merging), `src/app/blog/posts.test.ts`, `src/app/options/optionsData.test.ts` (the options
 page's state reducer), `src/game/garden/` (the rules of the landing page's garden game) and

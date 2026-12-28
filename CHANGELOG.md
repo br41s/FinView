@@ -4,6 +4,18 @@ All notable changes to FinView are documented here.
 
 ## [Unreleased]
 
+### Cartera rápida y arranque más corto — 2026-12-28
+
+#### Changed
+- **Cartera muestra al instante los últimos precios guardados**, con su fecha, y los actualiza
+  después (`GET /portfolio/overview`). Si Yahoo no responde se quedan a la vista, con «Reintentar».
+- **Los precios del día se descargan una sola vez**, de ocho en ocho, aunque Cartera, el dashboard
+  y Mundo vivo los pidan a la vez. Antes cada uno los pedía todos, uno a uno, y se agotaba el tiempo.
+- Un valor sin precio en Yahoo no se vuelve a pedir en cada visita (10 minutos).
+- Cloud Run comprueba cada segundo, no cada diez, si el servidor ya ha arrancado.
+- Si la web de informes anuales está caída, no se insiste durante 10 minutos.
+- Las respuestas grandes de la API viajan comprimidas y el tipo de cambio se busca en una consulta.
+
 ### Importar el CSV de IBKR — 2026-12-26
 
 #### Fixed

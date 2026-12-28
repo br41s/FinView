@@ -32,7 +32,7 @@ Legal and data-protection obligations are mapped in `docs/compliance/README.md`.
 | DB local | SQLite fallback |
 | Deploy | Vercel (frontend) · Google Cloud Run europe-west1 (backend) |
 | CI | Cloud Build trigger on push to backend/**, scripts/**, Dockerfile, pyproject.toml, cloudbuild.yaml |
-| Tests | pytest · 1903 collected (all pass with files/; 148 skip without real broker PDFs/CSVs, on CI and in a local worktree alike) · vitest · 437 frontend tests |
+| Tests | pytest · 1924 collected (all pass with files/; 148 skip without real broker PDFs/CSVs, on CI and in a local worktree alike) · vitest · 441 frontend tests |
 | Linter | ruff (line-length 100) · ESLint (`cd frontend && pnpm lint`, eslint-config-next) |
 
 ---
@@ -107,9 +107,12 @@ Never run pip install outside .venv. Never use npm — frontend uses pnpm.
   share a Yahoo ticker must all receive the fetched price and cache row.
 - `/portfolio` prices the portfolio in parallel requests, so every write on that path is
   conflict-safe: `price_cache` rows are an `ON CONFLICT (isin, fetched_date)` upsert
-  (`prices._upsert_price`), and a ticker learned during a valuation is committed per ISIN,
+  (`prices._upsert_prices`), and a ticker learned during a valuation is committed per ISIN,
   with `IntegrityError` meaning a concurrent request stored it first. Check-then-insert
   raised UniqueViolation on the first view of the day (a 500, 2026-10-17).
+- Cartera shows stored prices at once and refreshes in a second request
+  (`GET /portfolio/overview?stored=true`, then without it). One valuation downloads at a time
+  (`prices._FETCH_LOCK`); the rest wait and read its cache. Totals stay fail-closed in both.
 - ISIN→ticker precedence is **manual > CURATED > yfinance** (`services/ticker_map.py`), and
   whatever learns a ticker goes through `ticker_map.lookup`, which refuses a listing in the
   wrong currency. Never look tickers up on a view where every known price is already cached.
@@ -228,10 +231,10 @@ Never run pip install outside .venv. Never use npm — frontend uses pnpm.
 
 ## Tests
 
-Backend: `pytest` — 1903 collected (all under `backend/tests/`). On the main machine, with
-the real broker files in `files/`, all 1903 pass in ~140s. Those files are not in the repo,
+Backend: `pytest` — 1924 collected (all under `backend/tests/`). On the main machine, with
+the real broker files in `files/`, all 1924 pass in ~140s. Those files are not in the repo,
 so where `files/` is absent — CI, and worktrees unless you symlink it — 148 skip and the
-remaining 1755 run in ~100s. It is one number again: until 2026-10-05 it was 159 on CI and
+remaining 1776 run in ~100s. It is one number again: until 2026-10-05 it was 159 on CI and
 127 in a worktree, and the 32 between them were `test_ing.py` (below). The geo suite is
 the largest block (`test_geo_*`): it pins the
 notify gate's reachability from the real rule catalogue, the scope-vs-breadth invariant, the
@@ -249,7 +252,7 @@ reported 127 skips here against 159 there. Gate on a path built from
 is — a fixture that calls `pytest.skip()`, not a module-level `pytestmark` that also takes
 the pure unit tests down with it.
 
-Frontend: `cd frontend && pnpm test` (vitest) — 437 tests over pure logic in `src/lib/`, `src/app/`
+Frontend: `cd frontend && pnpm test` (vitest) — 441 tests over pure logic in `src/lib/`, `src/app/`
 and `src/game/`; what each file covers is listed in `.claude/rules/frontend.md`. **`vitest` must be installed**
 or `pnpm build` fails on `vitest.config.ts` even though the app itself compiles — run
 `pnpm install` in a fresh worktree before wondering why the build is red.
