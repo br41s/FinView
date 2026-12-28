@@ -162,27 +162,18 @@ def get_rate(currency: str, on: date | str | None) -> Decimal | None:
         return None
     target = on if isinstance(on, date) else date.fromisoformat(on)
 
+    week = timedelta(days=7)
     with SessionLocal() as db:
-        exact = db.execute(
-            select(ExchangeRate.rate).where(
-                ExchangeRate.currency == currency, ExchangeRate.rate_date == target
+        rows = db.execute(
+            select(ExchangeRate.rate_date, ExchangeRate.rate).where(
+                ExchangeRate.currency == currency,
+                ExchangeRate.rate_date.between(target - week, target + week),
             )
-        ).scalar_one_or_none()
-        if exact is not None:
-            return exact
-
-        # Nearest available within ±7 days (weekends/holidays have no fixing)
-        for delta in range(1, 8):
-            for direction in (-1, 1):
-                nearby = target + timedelta(days=delta * direction)
-                rate = db.execute(
-                    select(ExchangeRate.rate).where(
-                        ExchangeRate.currency == currency, ExchangeRate.rate_date == nearby
-                    )
-                ).scalar_one_or_none()
-                if rate is not None:
-                    return rate
-    return None
+        ).all()
+    # The day itself, else the nearest (weekends/holidays have no fixing); of two at the
+    # same distance, the earlier one.
+    nearest = min(rows, key=lambda r: (abs(r.rate_date - target), r.rate_date), default=None)
+    return nearest.rate if nearest else None
 
 
 def to_eur(amount: Decimal | float, currency: str, on: date | str | None) -> Decimal | None:
