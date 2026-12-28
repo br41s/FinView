@@ -65,10 +65,10 @@ export function useOptionsData(): OptionsDataHook {
       .catch(bestEffort("technical signals panel"));
   }, [retryOptions]);
 
-  // Load portfolio positions with skip_prices=true — no yfinance calls, instant response
+  // Load portfolio positions without prices: no Yahoo call, instant answer
   useEffect(() => {
     api.portfolio
-      .positions(true)
+      .positions()
       .then(async (pos) => {
         const loaded = pos as Position[];
         dispatch({ type: "positionsLoaded", positions: loaded });

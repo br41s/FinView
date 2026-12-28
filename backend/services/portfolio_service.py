@@ -20,7 +20,7 @@ from backend.models import (
     TransactionType,
 )
 from backend.services import ticker_map
-from backend.services.prices import fetch_and_cache_prices
+from backend.services.prices import fetch_and_cache_prices, get_last_prices
 
 logger = logging.getLogger(__name__)
 
@@ -319,12 +319,8 @@ def _fill_tickers_from_cache(db: Session, positions: list[Position]) -> None:
             p.ticker = isin_to_ticker[p.isin]
 
 
-def _apply_prices(db: Session, positions: list[Position]) -> None:
-    """Fetch live prices and fill market_value, P&L, and weight_pct in place."""
-    isins = list({p.isin for p in positions})
-    if not isins:
-        return
-    prices = fetch_and_cache_prices(db, isins)
+def _apply_prices(positions: list[Position], prices: dict[str, Decimal]) -> None:
+    """Fill market_value, P&L, and weight_pct in place from *prices* (ISIN → euros)."""
     total_mv = ZERO
     for pos in positions:
         price = prices.get(pos.isin)
@@ -454,8 +450,9 @@ def get_open_positions(
 
     _fill_tickers_from_cache(db, open_positions)
 
-    if not skip_prices:
-        _apply_prices(db, open_positions)
+    if not skip_prices and open_positions:
+        prices = fetch_and_cache_prices(db, list({p.isin for p in open_positions}))
+        _apply_prices(open_positions, prices)
 
     if aggregate:
         open_positions = _aggregate_by_isin(open_positions)
@@ -467,8 +464,33 @@ def get_open_positions(
 def get_portfolio_summary(db: Session, user_id: int | None = None, *, skip_prices: bool = False) -> dict:
     """Return aggregated portfolio stats."""
     raw = get_open_positions(db, user_id, skip_prices=skip_prices, aggregate=False)
-    positions = _aggregate_by_isin(raw)
+    return _summarize(raw, _aggregate_by_isin(raw))
 
+
+def get_portfolio_overview(
+    db: Session, user_id: int | None = None, *, stored: bool = False
+) -> tuple[list[Position], dict, date | None]:
+    """(positions, summary, the day their prices are from), from one computation.
+
+    With *stored* the prices are those of the last valuation and Yahoo is not asked, so
+    the page can show them, with their date, while a second call refreshes them. The
+    totals follow the usual rule: one position without a price of that day and there is
+    no total.
+    """
+    raw = get_open_positions(db, user_id, skip_prices=True, aggregate=False)
+    isins = list({p.isin for p in raw})
+    if stored:
+        prices, as_of = get_last_prices(db, isins)
+    else:
+        prices = fetch_and_cache_prices(db, isins) if isins else {}
+        as_of = date.today() if prices else None
+    _apply_prices(raw, prices)
+    positions = _aggregate_by_isin(raw)
+    return positions, _summarize(raw, positions), as_of
+
+
+def _summarize(raw: list[Position], positions: list[Position]) -> dict:
+    """Portfolio totals; *raw* is per account, *positions* the same folded by ISIN."""
     cost_complete = all(p.total_cost_eur is not None for p in positions)
     valuation_complete = all(p.market_value_eur is not None for p in positions)
     total_cost = (

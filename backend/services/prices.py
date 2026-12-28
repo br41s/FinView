@@ -1,6 +1,8 @@
 """Daily stock price fetching and caching via Yahoo Finance."""
 
 import logging
+import threading
+from time import monotonic as _monotonic
 from datetime import datetime, time, date
 from decimal import Decimal
 
@@ -21,30 +23,72 @@ from backend.services.yahoo_budget import (
 
 logger = logging.getLogger(__name__)
 
-# Exchange suffix → trading currency
+# One valuation asks Yahoo at a time; the rest wait and read what it stored. Cartera and
+# the dashboard each price the portfolio from several requests at once, and until
+# 2026-12-28 every one of them downloaded all 78 tickers itself, taking turns: 34-56 s a
+# view, and each ran out of its budget with 48-69 tickers still unpriced (Cloud Run logs).
+_FETCH_LOCK = threading.Lock()
+
+# yfinance sends one request per ticker. They are nearly all waiting, so one Cloud Run
+# CPU holds several; the CPU count, its own default, would send them almost one by one.
+_THREADS = 8
 
 
-def _resolve_ticker(isin: str, db: Session) -> str | None:
-    """Resolve ISIN to Yahoo Finance ticker: curated map, learned map, then cache.
+class _Unpriced:
+    """ISINs Yahoo was just asked about and had nothing for, so the next request of the
+    same page does not ask again.
+
+    A delisted share or a bond stays held for years. Each valuation used to ask for all of
+    them again, 1-3 s on every call. In memory and short on purpose: this is "asked a
+    moment ago", never a stored "has no price", and when nothing at all answered (Yahoo
+    may simply be down) it lasts only long enough for one page load.
+    """
+
+    ANSWERED_SECONDS = 600.0
+    SILENT_SECONDS = 30.0
+
+    def __init__(self) -> None:
+        self._until: dict[str, float] = {}
+
+    def recent(self, isin: str) -> bool:
+        return _monotonic() < self._until.get(isin, 0.0)
+
+    def add(self, isins: list[str], *, yahoo_answered: bool) -> None:
+        seconds = self.ANSWERED_SECONDS if yahoo_answered else self.SILENT_SECONDS
+        until = _monotonic() + seconds
+        self._until.update(dict.fromkeys(isins, until))
+
+    def clear(self) -> None:
+        self._until.clear()
+
+
+_unpriced = _Unpriced()
+
+
+def _resolve_tickers(isins: list[str], db: Session) -> dict[str, str]:
+    """ISIN → Yahoo ticker: curated map, learned map, then cache. Unknown ones are absent.
 
     The PriceCache fallback only ever held tickers that came from one of the
     first two, so on its own it could never widen coverage — an ISIN nothing
     resolved was never fetched, so it never got a cache row to be found in.
     It stays as a fallback for installations whose cache predates `ticker_map`.
     """
-    resolved = ticker_map.resolve(db, isin)
-    if resolved:
-        return resolved
+    known = ticker_map.effective_map(db)
+    resolved = {isin: known[isin] for isin in isins if known.get(isin)}
+    rest = [isin for isin in isins if isin not in resolved]
+    if rest:
+        rows = (
+            db.query(PriceCache.isin, PriceCache.yahoo_ticker)
+            .filter(PriceCache.isin.in_(rest), PriceCache.yahoo_ticker.isnot(None))
+            .order_by(PriceCache.fetched_date)
+        )
+        resolved.update({r.isin: r.yahoo_ticker for r in rows})  # the newest row wins
+    return resolved
 
-    cached = (
-        db.query(PriceCache.yahoo_ticker)
-        .filter(PriceCache.isin == isin, PriceCache.yahoo_ticker.isnot(None))
-        .first()
-    )
-    return cached[0] if cached else None
 
-
-def _learn_tickers(db: Session, isins: list[str]) -> dict[str, str]:
+def _learn_tickers(
+    db: Session, isins: list[str], asked: set[str] | None = None
+) -> dict[str, str]:
     """Look up ISINs nothing resolves and remember the answers; returns isin → ticker.
 
     Until this, a ticker was only learned by the data supervisor during an import,
@@ -52,7 +96,7 @@ def _learn_tickers(db: Session, isins: list[str]) -> dict[str, str]:
     `ticker_map` existed, when the answer was thrown away — stayed unpriced until
     the next upload, which for annual broker reports is a year. Learned rows lose
     to curated and manual ones (`ticker_map.resolve`); a miss is not stored, so it
-    is asked again tomorrow.
+    is asked again tomorrow. *asked* receives the ISINs the budget had time for.
     """
     learned: dict[str, str] = {}
     budget = Budget(TICKER_LOOKUP_SECONDS, "ticker lookup during valuation")
@@ -60,6 +104,8 @@ def _learn_tickers(db: Session, isins: list[str]) -> dict[str, str]:
         if budget.spent():
             break
         ticker = ticker_map.lookup(isin)
+        if asked is not None:
+            asked.add(isin)
         if not ticker:
             logger.warning("No Yahoo ticker for ISIN %s", isin)
             continue
@@ -82,8 +128,8 @@ _PRICE_UPDATE_COLUMNS = ("yahoo_ticker", "price", "currency", "original_currency
                          "original_price", "fx_rate", "previous_close")
 
 
-def _upsert_price(db: Session, row: dict) -> None:
-    """Write today's price for one ISIN, whoever got there first.
+def _upsert_prices(db: Session, rows: list[dict]) -> None:
+    """Write today's prices, whoever got there first. One statement for all of them.
 
     The check-then-insert this replaces raced: /portfolio prices the portfolio in
     parallel requests, all of them miss the cache on the day's first view, and the
@@ -91,12 +137,36 @@ def _upsert_price(db: Session, row: dict) -> None:
     (production, 2026-10-17). Same-day rows carry the same close, so the later
     write simply wins.
     """
+    if not rows:
+        return
     insert = pg_insert if db.get_bind().dialect.name == "postgresql" else sqlite_insert
-    stmt = insert(PriceCache).values(**row)
+    # A fixed order, so two valuations upserting the same rows cannot deadlock.
+    stmt = insert(PriceCache).values(sorted(rows, key=lambda r: r["isin"]))
     db.execute(stmt.on_conflict_do_update(
         index_elements=["isin", "fetched_date"],
         set_={c: stmt.excluded[c] for c in _PRICE_UPDATE_COLUMNS},
     ))
+
+
+def get_last_prices(db: Session, isins: list[str]) -> tuple[dict[str, Decimal], date | None]:
+    """The prices of the last day any of *isins* was priced, and that day. Never calls Yahoo.
+
+    One day for all of them: an ISIN with only an older price is absent rather than
+    mixed in, so a total built on these has a single date and stays fail-closed.
+    """
+    if not isins:
+        return {}, None
+    last_day = (
+        db.query(func.max(PriceCache.fetched_date))
+        .filter(PriceCache.isin.in_(isins))
+        .scalar_subquery()
+    )
+    rows = (
+        db.query(PriceCache.isin, PriceCache.price, PriceCache.fetched_date)
+        .filter(PriceCache.isin.in_(isins), PriceCache.fetched_date == last_day)
+        .all()
+    )
+    return {r.isin: r.price for r in rows}, rows[0].fetched_date if rows else None
 
 
 def get_cached_prices(db: Session, isins: list[str]) -> dict[str, Decimal]:
@@ -117,45 +187,63 @@ def fetch_and_cache_prices(
 
     Only fetches ISINs not already cached for today.
     """
-    today = date.today()
     cached = get_cached_prices(db, isins)
-    missing = [isin for isin in isins if isin not in cached]
-
-    if not missing:
+    if not _to_price(isins, cached):
         return cached
 
-    # Resolve tickers for missing ISINs
+    db.commit()  # nothing pending: give the connection back while others are waited for
+    with _FETCH_LOCK:
+        cached = get_cached_prices(db, isins)
+        missing = _to_price(isins, cached)
+        return _fetch_missing(db, missing, cached) if missing else cached
+
+
+def _to_price(isins: list[str], cached: dict[str, Decimal]) -> list[str]:
+    return [i for i in isins if i not in cached and not _unpriced.recent(i)]
+
+
+def _fetch_missing(
+    db: Session, missing: list[str], cached: dict[str, Decimal]
+) -> dict[str, Decimal]:
+    """*cached* plus whatever Yahoo has for *missing*, stored. Call with `_FETCH_LOCK` held."""
+    today = date.today()
+    resolved = _resolve_tickers(missing, db)
+    unresolved = [isin for isin in missing if isin not in resolved]
     ticker_to_isins: dict[str, list[str]] = {}
-    unresolved: list[str] = []
-    for isin in missing:
-        ticker = _resolve_ticker(isin, db)
-        if ticker:
-            ticker_to_isins.setdefault(ticker, []).append(isin)
-        else:
-            unresolved.append(isin)
+    for isin, ticker in resolved.items():
+        ticker_to_isins.setdefault(ticker, []).append(isin)
 
     if not ticker_to_isins:
         # Everything with a ticker is already priced today. Looking the rest up here
         # would put a Yahoo call on every page view for an ISIN that has none (a
         # bond, a right), so lookups only ride along with the day's real fetch.
-        for isin in unresolved:
-            logger.warning("No Yahoo ticker for ISIN %s", isin)
+        logger.info("No Yahoo ticker for ISINs %s", ", ".join(unresolved))
         return cached
 
-    for isin, ticker in _learn_tickers(db, unresolved).items():
+    looked_up: set[str] = set()
+    learned = _learn_tickers(db, unresolved, looked_up)
+    for isin, ticker in learned.items():
         ticker_to_isins.setdefault(ticker, []).append(isin)
+    db.commit()  # the download takes seconds: do not hold a connection through it
 
-    # Batch fetch via yfinance, bounded: a user is waiting, and a stalled batch is
-    # superlinear in the number of symbols (see yahoo_budget). Whatever the budget
-    # stops fetching stays absent, which portfolio totals already treat as "unknown
-    # price" and fail closed on — never as a price of zero.
+    # Bounded: a user is waiting, and a stalled batch is superlinear in the number of
+    # symbols (see yahoo_budget). Whatever the budget stops fetching stays absent, which
+    # portfolio totals already treat as "unknown price" and fail closed on — never as a
+    # price of zero.
     previous_closes: dict[str, float] = {}
     sessions: dict[str, list[tuple[date, float]]] = {}
+    asked: set[str] = set()
     prices = _fetch_yahoo_prices(
         list(ticker_to_isins.keys()),
         budget=Budget(PORTFOLIO_SECONDS, "portfolio valuation"),
         previous=previous_closes,
         sessions=sessions,
+        threads=_THREADS,
+        asked=asked,
+    )
+    silent = [i for t in asked if t not in prices for i in ticker_to_isins[t]]
+    _unpriced.add(
+        silent + [i for i in looked_up if i not in learned], yahoo_answered=bool(prices)
     )
 
     # Determine which currencies need conversion
@@ -178,6 +266,7 @@ def fetch_and_cache_prices(
         else:
             logger.warning("No ECB rate for %s", ccy)
 
+    rows: list[dict] = []
     for ticker, price_val in prices.items():
         ticker_isins = ticker_to_isins.get(ticker)
         if not ticker_isins:
@@ -211,7 +300,7 @@ def fetch_and_cache_prices(
         # One Yahoo ticker can represent multiple ISINs across a corporate
         # action (for example AENA pre/post split). Cache every requested ISIN.
         for isin in ticker_isins:
-            _upsert_price(db, {
+            rows.append({
                 "isin": isin,
                 "yahoo_ticker": ticker,
                 "price": price_dec,
@@ -224,6 +313,7 @@ def fetch_and_cache_prices(
             })
             cached[isin] = price_dec
 
+    _upsert_prices(db, rows)
     _store_sessions(db, sessions)
     db.commit()
     return cached
@@ -405,6 +495,11 @@ def _close_series(
 # Three keeps one stalled chunk near the 120s cycle budget, so the worst case is the
 # budget plus one chunk instead of the whole batch.
 _STALL_CHUNK = 3
+# With real threads, a Yahoo that is answering gets bigger batches: small ones would keep
+# most threads idle. It has to prove itself on a small one first, and the first slow
+# batch goes back to small ones.
+_BATCHES_PER_THREAD = 3
+_FAST_BATCH_SECONDS = 10.0
 
 
 def _fetch_yahoo_prices(
@@ -416,6 +511,7 @@ def _fetch_yahoo_prices(
     previous: dict[str, float] | None = None,
     sessions: dict[str, list[tuple[date, float]]] | None = None,
     threads: bool | int = True,
+    asked: set[str] | None = None,
 ) -> dict[str, float]:
     """Fetch latest prices from Yahoo Finance. Returns dict[ticker, price].
 
@@ -435,20 +531,22 @@ def _fetch_yahoo_prices(
 
     "One batched call" is still one HTTP request per ticker inside yfinance. *threads*
     is how many run at once; True leaves it to the CPU count, very few on Cloud Run.
-    """
 
-    groups = (
-        [tickers[i : i + _STALL_CHUNK] for i in range(0, len(tickers), _STALL_CHUNK)]
-        if budget is not None
-        else [tickers]
-    )
+    *asked* receives the symbols whose request completed, priced or not.
+    """
+    small = len(tickers) if budget is None else _STALL_CHUNK
+    big = small if isinstance(threads, bool) else max(small, threads * _BATCHES_PER_THREAD)
 
     out: dict[str, float] = {}
-    for group in groups:
+    size, start = small, 0
+    while start < len(tickers):
+        group = tickers[start : start + size]
+        start += len(group)
+        began = _monotonic()
         if budget is not None and budget.spent():
             logger.warning(
                 "Yahoo prices: budget spent, %d of %d symbols not fetched (%s/%s)",
-                len(tickers) - len(out),
+                len(tickers) - (start - len(group)),
                 len(tickers),
                 period,
                 interval,
@@ -464,10 +562,13 @@ def _fetch_yahoo_prices(
                 threads=threads,
             )
             out.update(_last_closes(data, group, previous, sessions))
+            if asked is not None:
+                asked.update(group)
         except Exception:
             # One bad chunk must not drop the symbols that did resolve. Missing
             # symbols are already treated as unresolvable, never as zero.
             logger.exception("Error fetching Yahoo Finance prices (%s/%s)", period, interval)
+        size = big if _monotonic() - began < _FAST_BATCH_SECONDS else small
     return out
 
 

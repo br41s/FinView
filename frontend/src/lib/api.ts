@@ -31,6 +31,7 @@ import type {
 import { apiError } from "@/lib/apiError";
 import type { GeoCycleRun } from "@/lib/geoHealth";
 import type { BrokerConnection, SyncProgress } from "@/lib/brokerSync";
+import type { Overview } from "@/app/portfolio/types";
 import type { AiExposure } from "@/lib/aiExposure";
 import type { Exposure, ExposureRefresh } from "@/lib/exposure";
 
@@ -664,14 +665,12 @@ export const api = {
 
   // Portfolio
   portfolio: {
-    positions: (skipPrices?: boolean) =>
-      skipPrices
-        ? fetchCached(`/portfolio/positions?skip_prices=true`)
-        : fetchJSON(`/portfolio/positions`),
-    summary: (skipPrices?: boolean) =>
-      skipPrices
-        ? fetchCached(`/portfolio/summary?skip_prices=true`)
-        : fetchJSON(`/portfolio/summary`),
+    /** Positions and totals. `stored` answers at once with the last known prices; without
+     *  it today's are asked for, which takes seconds on the first view of the day. */
+    overview: ({ stored = false } = {}) =>
+      fetchJSON<Overview>(`/portfolio/overview${stored ? "?stored=true" : ""}`),
+    /** What is held, without prices. */
+    positions: () => fetchCached(`/portfolio/positions?skip_prices=true`),
     positionDetail: (isin: string) =>
       fetchJSON(`/portfolio/positions/${encodeURIComponent(isin)}`),
     // Fire-and-forget cache warm: the caller does not await it and the pages

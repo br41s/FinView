@@ -21,12 +21,13 @@ export function plClassOf(p: Position): string {
     : "text-red-600";
 }
 
-/** Dots while the price is on its way; once settled, the value or "—". */
+/** The value; without one, dots while the price is on its way and "—" once settled. */
 export function PricedValue({
   state,
   value,
   children,
 }: Readonly<{ state: PriceState; value: number | null; children: ReactNode }>) {
+  if (value !== null) return children;
   if (state === "loading") {
     return (
       <span className="inline-flex gap-0.5 text-muted-foreground" aria-label="Cargando precio">
@@ -36,7 +37,7 @@ export function PricedValue({
       </span>
     );
   }
-  return value === null ? "—" : children;
+  return "—";
 }
 
 /** The arrow that opens a row. The whole row reacts to a click; this is the keyboard way in. */

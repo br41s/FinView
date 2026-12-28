@@ -1,23 +1,26 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/lib/api";
+import { gotNoPrices, isPartial } from "@/lib/portfolioPrices";
 
-import type { Position, PriceState, Summary } from "./types";
+import type { Overview, Position, PriceState, Summary } from "./types";
 
 /**
  * The page's primary load, lifted out of PortfolioContent.
  *
- * Two phases: positions + summary without live prices first (must succeed,
- * or the page shows ErrorState), then the same two endpoints with prices
- * (best-effort: a failure leaves the prices as "—" and `priceState` "failed",
- * and `retryPrices` runs only that phase again).
+ * Two phases: positions and totals with the last known prices, which never wait for the
+ * quotes source (must succeed, or the page shows ErrorState), then the same with today's
+ * prices (best-effort: a failure keeps what is on screen, with its day, sets
+ * `priceState` "failed", and `retryPrices` runs only that phase again).
  * `retry` re-runs both phases from scratch.
  */
 export interface PortfolioData {
   positions: Position[];
   summary: Summary | null;
+  /** Day the prices on screen are from (YYYY-MM-DD). */
+  pricesAsOf: string | null;
   loading: boolean;
   error: string | null;
   priceState: PriceState;
@@ -26,37 +29,38 @@ export interface PortfolioData {
 }
 
 export function usePortfolioData(): PortfolioData {
-  const [positions, setPositions] = useState<Position[]>([]);
-  const [summary, setSummary] = useState<Summary | null>(null);
+  const [shown, setShown] = useState<Overview | null>(null);
+  const shownRef = useRef<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [priceState, setPriceState] = useState<PriceState>("loading");
 
-  const loadPrices = useCallback(async () => {
+  const show = useCallback((overview: Overview) => {
+    shownRef.current = overview;
+    setShown(overview);
+  }, []);
+
+  const refreshPrices = useCallback(async () => {
     try {
-      const [posWithPrices, sumWithPrices] = await Promise.all([
-        api.portfolio.positions() as Promise<Position[]>,
-        api.portfolio.summary() as Promise<Summary>,
-      ]);
-      setPositions(posWithPrices);
-      setSummary(sumWithPrices);
+      let fresh = await api.portfolio.overview();
+      if (isPartial(fresh, shownRef.current)) fresh = await api.portfolio.overview();
+      if (gotNoPrices(fresh)) {
+        setPriceState("failed");
+        return;
+      }
+      show(fresh);
       setPriceState("ready");
     } catch (e) {
-      console.error("Failed to load live prices:", e);
+      console.error("Failed to refresh prices:", e);
       setPriceState("failed");
     }
-  }, []);
+  }, [show]);
 
   useEffect(() => {
     async function load() {
       try {
-        const [pos, sum] = await Promise.all([
-          api.portfolio.positions(true) as Promise<Position[]>,
-          api.portfolio.summary(true) as Promise<Summary>,
-        ]);
-        setPositions(pos);
-        setSummary(sum);
+        show(await api.portfolio.overview({ stored: true }));
         setLoading(false);
       } catch (e) {
         console.error("Failed to load portfolio:", e);
@@ -64,14 +68,15 @@ export function usePortfolioData(): PortfolioData {
         setLoading(false);
         return;
       }
-      await loadPrices();
+      await refreshPrices();
     }
     load();
-  }, [retryKey, loadPrices]);
+  }, [retryKey, show, refreshPrices]);
 
   return {
-    positions,
-    summary,
+    positions: shown?.positions ?? NO_POSITIONS,
+    summary: shown?.summary ?? null,
+    pricesAsOf: shown?.prices_as_of ?? null,
     loading,
     error,
     priceState,
@@ -83,7 +88,9 @@ export function usePortfolioData(): PortfolioData {
     },
     retryPrices: () => {
       setPriceState("loading");
-      void loadPrices();
+      void refreshPrices();
     },
   };
 }
+
+const NO_POSITIONS: Position[] = [];

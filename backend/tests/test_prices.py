@@ -106,7 +106,7 @@ def test_the_previous_close_is_cached_in_the_listing_currency(monkeypatch):
     db = sessionmaker(bind=engine)()
     monkeypatch.setattr(svc.ticker_map, "currency_for_ticker", lambda _t: "GBP")
     monkeypatch.setattr(svc.exchange_rates, "get_rate", lambda _c, _d: Decimal("0.8"))
-    monkeypatch.setattr(svc, "_resolve_ticker", lambda _isin, _db: "SHEL.L")
+    monkeypatch.setattr(svc, "_resolve_tickers", lambda isins, _db: dict.fromkeys(isins, "SHEL.L"))
     monkeypatch.setattr(
         svc, "_fetch_yahoo_prices", _fake_fetch({"SHEL.L": 2500.0}, {"SHEL.L": 2450.0})
     )
@@ -167,7 +167,7 @@ def test_the_valuation_stores_every_session_with_its_own_previous_close(monkeypa
     Base.metadata.create_all(engine)
     db = sessionmaker(bind=engine)()
     monkeypatch.setattr(svc.exchange_rates, "get_rate", lambda _c, _d: Decimal("0.8"))
-    monkeypatch.setattr(svc, "_resolve_ticker", lambda _isin, _db: "SHEL.L")
+    monkeypatch.setattr(svc, "_resolve_tickers", lambda isins, _db: dict.fromkeys(isins, "SHEL.L"))
     d1, d2, d3 = date(2026, 11, 10), date(2026, 11, 11), date(2026, 11, 12)
     # An earlier download already knew d1's previous close.
     db.add(SessionClose(yahoo_ticker="SHEL.L", session_date=d1, close=Decimal("24"),
@@ -229,7 +229,7 @@ def test_a_failed_session_write_never_costs_the_valuation(monkeypatch):
     engine = create_engine("sqlite:///:memory:")
     Base.metadata.create_all(engine)
     db = sessionmaker(bind=engine)()
-    monkeypatch.setattr(svc, "_resolve_ticker", lambda _isin, _db: "AENA.MC")
+    monkeypatch.setattr(svc, "_resolve_tickers", lambda isins, _db: dict.fromkeys(isins, "AENA.MC"))
 
     def fetch(_tickers, *, sessions=None, **_kw):
         sessions["AENA.MC"] = [(date(2026, 11, 11), 20.0), (date(2026, 11, 12), 20.5)]

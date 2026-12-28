@@ -73,7 +73,7 @@ export function PositionsMobileList({
                     {fmt(p.market_value_eur)} €
                   </PricedValue>
                 </p>
-                {priceState !== "loading" && (
+                {(priceState !== "loading" || p.unrealized_pl_eur != null) && (
                   <p
                     className={`text-xs tabular-nums fv-sensitive ${p.unrealized_pl_eur != null ? plClass : "text-muted-foreground"}`}
                   >
