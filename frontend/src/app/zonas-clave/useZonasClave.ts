@@ -84,8 +84,31 @@ export function useZonasClave() {
         const params = new URLSearchParams(window.location.search);
         const urlTicker = params.get("ticker")?.toUpperCase();
         const match = urlTicker ? wl.find((w) => w.ticker.toUpperCase() === urlTicker) : null;
-        const tickerToSelect = match ? match.ticker : (wl[0]?.ticker ?? null);
-        setSelectedTicker((prev) => prev ?? tickerToSelect);
+        const fallback = wl[0]?.ticker ?? null;
+        // A dashboard watchlist row sends `add=1`: follow the ticker if it is not
+        // yet. Dropped from the URL first, so a reload does not add it again after
+        // the user removes it.
+        const follow = urlTicker && params.get("add") === "1" ? urlTicker : null;
+        if (follow) {
+          params.delete("add");
+          window.history.replaceState(null, "", `${window.location.pathname}?${params}`);
+        }
+        if (!follow || match) {
+          setSelectedTicker((prev) => prev ?? match?.ticker ?? fallback);
+          return;
+        }
+        // Open it before the request ends: the backend answers once it has
+        // analysed the ticker, and until then the page says "Analizando".
+        setSelectedTicker(follow);
+        api.zonasClav
+          .addTicker(follow)
+          .then((item) =>
+            setWatchlist((prev) => (prev.some((w) => w.id === item.id) ? prev : [...prev, item])),
+          )
+          .catch((e) => {
+            toastError(`No se pudo añadir ${follow}`)(e);
+            setSelectedTicker((prev) => (prev === follow ? fallback : prev));
+          });
       })
       .catch((e) => {
         console.error("Failed to load Zonas Clave:", e);

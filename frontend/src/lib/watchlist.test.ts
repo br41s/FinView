@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changeClass, parseTickers, sortWatchRows, sparkPoints } from "./watchlist";
+import { changeClass, parseTickers, sortWatchRows, sparkPoints, technicalHref } from "./watchlist";
 
 describe("parseTickers", () => {
   it("splits on commas, semicolons, whitespace and newlines", () => {
@@ -108,5 +108,16 @@ describe("sortWatchRows", () => {
     const copy = [...rows];
     sortWatchRows(rows, changeOf, "losers");
     expect(rows).toEqual(copy);
+  });
+});
+
+describe("technicalHref", () => {
+  it("survives the characters Yahoo puts in a symbol", () => {
+    for (const ticker of ["SAN.MC", "^GSPC", "EURUSD=X", "BT-A.L"]) {
+      const { pathname, searchParams } = new URL(technicalHref(ticker), "http://x");
+      expect(pathname).toBe("/zonas-clave");
+      expect(searchParams.get("ticker")).toBe(ticker);
+      expect(searchParams.get("add")).toBe("1");
+    }
   });
 });

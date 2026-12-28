@@ -88,7 +88,9 @@ def enable_zonas(
         .first()
     )
     if child is None:
-        child = ZonasClaveWatchlistItem(user_id=user_id, ticker=ticker.upper(), name=name)
+        child = ZonasClaveWatchlistItem(
+            user_id=user_id, ticker=ticker.upper(), name=name or item.name or ""
+        )
         db.add(child)
         db.flush()
     return item, child
