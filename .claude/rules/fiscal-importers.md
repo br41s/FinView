@@ -41,6 +41,10 @@ replace each other:
   remainder stays a SPINOFF. Until 2026-10-17 the liquidation was dropped and the FCC and
   Viscofan rights stayed open positions with no price or cost. Rows already imported
   stay until that import is deleted and the file uploaded again: the dedup never deletes.
+- A bond paid back at maturity is two rows, same ISIN and date: `CORPORATE_ACTION/FINAL_MATURITY`
+  (shares out, no amount) and `CASH/FINAL_MATURITY` (the money). `_build_maturity` books one SELL
+  from both, and nothing if either is missing or the pair was cancelled. The layout comes from
+  public reports of the TR export (portfolio-performance #6114), not from an owner's file.
 
 ---
 

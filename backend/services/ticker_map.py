@@ -150,6 +150,10 @@ CURATED: dict[str, str] = {
     "US0394831020": "ADM",        # Archer Daniels Midland
     "US45841N1072": "IBKR",       # Interactive Brokers
     "US49177J1025": "KVUE",       # Kenvue
+    # ONEOK became a holding company on 2026-09-10, one share for one: same ticker, new
+    # CUSIP. Yahoo no longer finds the old ISIN, which is the one an older import holds.
+    "US6826801036": "OKE",        # ONEOK, until the reorganization
+    "US30609A1097": "OKE",        # ONEOK, since
     "US5949181045": "MSFT",       # Microsoft
     "US92343V1044": "VZ",         # Verizon
     # Netherlands
