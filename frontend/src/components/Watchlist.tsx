@@ -8,7 +8,9 @@ import { bestEffort } from "@/lib/bestEffort";
 import { formatCurrency } from "@/lib/format";
 import {
   changeClass,
+  laggingDate,
   parseTickers,
+  quotesStatus,
   sortWatchRows,
   sparkPoints,
   WATCH_SORTS,
@@ -26,6 +28,8 @@ const RANGES: { value: WatchRange; label: string }[] = [
   { value: "1M", label: "1M" },
   { value: "1Y", label: "1A" },
 ];
+
+const NO_QUOTES: WatchQuote[] = [];
 
 const SORT_KEY = "finview.watchlist.sort";
 
@@ -52,7 +56,10 @@ function formatChange(v: number): string {
 export function Watchlist() {
   const [items, setItems] = useState<WatchItem[] | null>(null);
   const [listError, setListError] = useState<string | null>(null);
-  const [quotes, setQuotes] = useState<WatchQuote[]>([]);
+  // Stamped with their range: the change and the sparkline of another range must
+  // never show under the selected button.
+  const [loaded, setLoaded] = useState<{ range: WatchRange; rows: WatchQuote[] } | null>(null);
+  const [refreshing, setRefreshing] = useState(true);
   const [range, setRange] = useState<WatchRange>("1D");
   const [sort, setSort] = useState<WatchSort>(savedSort);
   const [input, setInput] = useState("");
@@ -66,23 +73,46 @@ export function Watchlist() {
   const listSeq = useRef(0);
   const searchSeq = useRef(0);
   const rangeRef = useRef<WatchRange>(range);
-  const lastRequestedRange = useRef<WatchRange | null>(null);
+  const quotesSeq = useRef(0);
+  const inFlight = useRef(0);
 
-  const fetchQuotes = useCallback(async (r: WatchRange) => {
-    rangeRef.current = r;
-    lastRequestedRange.current = r;
+  // Yahoo's answer can take many seconds. Only the latest request may write quotes.
+  // Resolves to whether they arrived.
+  const fetchQuotes = useCallback(async (r: WatchRange): Promise<boolean> => {
+    const seq = ++quotesSeq.current;
+    inFlight.current++;
     try {
-      const qs = await api.watchlist.quotes(r);
-      // A rapid range switch can leave an older request in flight; only the
-      // latest requested range may write quotes.
-      if (rangeRef.current !== r) return;
-      setQuotes(qs);
+      const rows = await api.watchlist.quotes(r);
+      if (seq === quotesSeq.current) setLoaded({ range: r, rows });
+      return true;
     } catch (e) {
       // Keep the previous quotes: a transient quote failure must not blank
       // the rows.
       bestEffort("watchlist quotes")(e);
+      return false;
+    } finally {
+      inFlight.current--;
+      if (seq === quotesSeq.current) setRefreshing(false);
     }
   }, []);
+
+  // Paint the last known prices at once, and replace them when the new ones land.
+  const showRange = useCallback(
+    (r: WatchRange) => {
+      let live = false;
+      void fetchQuotes(r).then((arrived) => {
+        live = arrived;
+      });
+      const seq = quotesSeq.current;
+      api.watchlist
+        .storedQuotes(r)
+        .then((rows) => {
+          if (!live && seq === quotesSeq.current) setLoaded({ range: r, rows });
+        })
+        .catch(bestEffort("watchlist stored quotes"));
+    },
+    [fetchQuotes],
+  );
 
   const loadList = useCallback(async () => {
     const seq = ++listSeq.current;
@@ -91,7 +121,8 @@ export function Watchlist() {
       if (seq !== listSeq.current) return;
       setItems(list);
       setListError(null);
-      await fetchQuotes(rangeRef.current);
+      // Not awaited: the add box stays disabled until this returns.
+      void fetchQuotes(rangeRef.current);
     } catch (e) {
       if (seq !== listSeq.current) return;
       setListError(errMessage(e));
@@ -106,29 +137,27 @@ export function Watchlist() {
         if (seq !== listSeq.current) return;
         setItems(list);
         setListError(null);
-        await fetchQuotes(rangeRef.current);
       } catch (e) {
         if (seq !== listSeq.current) return;
         setListError(errMessage(e));
       }
     }
     loadInitial();
+    showRange(rangeRef.current);
     const tick = window.setInterval(() => {
-      void fetchQuotes(rangeRef.current);
+      // A refresh can outlast the minute; a second one would only queue behind it.
+      if (inFlight.current === 0) void fetchQuotes(rangeRef.current);
     }, 60_000);
     return () => window.clearInterval(tick);
-  }, [fetchQuotes]);
+  }, [fetchQuotes, showRange]);
 
-  useEffect(() => {
-    rangeRef.current = range;
-    if (
-      lastRequestedRange.current === null ||
-      lastRequestedRange.current === range
-    ) {
-      return;
-    }
-    void fetchQuotes(range);
-  }, [range, fetchQuotes]);
+  function changeRange(next: WatchRange) {
+    if (next === range) return;
+    rangeRef.current = next;
+    setRange(next);
+    setRefreshing(true);
+    showRange(next);
+  }
 
   // Below two characters there is no remote search: drop the previous matches
   // at once (adjusting state during render) so nothing stale lingers.
@@ -235,6 +264,8 @@ export function Watchlist() {
     void loadList();
   }
 
+  const quotes = loaded?.range === range ? loaded.rows : NO_QUOTES;
+  const status = items?.length ? quotesStatus(quotes, refreshing) : "";
   const quoteByTicker = new Map(
     quotes.map((q) => [q.ticker.toUpperCase(), q]),
   );
@@ -244,7 +275,12 @@ export function Watchlist() {
       <CardContent className="space-y-4">
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-medium">Watchlist</h2>
+          <div>
+            <h2 className="text-base font-medium">Watchlist</h2>
+            <p role="status" className="min-h-4 text-xs text-muted-foreground">
+              {status}
+            </p>
+          </div>
           <div className="flex items-center gap-2">
             <select
               value={sort}
@@ -265,7 +301,7 @@ export function Watchlist() {
                   variant={range === r.value ? "secondary" : "ghost"}
                   size="sm"
                   aria-pressed={range === r.value}
-                  onClick={() => setRange(r.value)}
+                  onClick={() => changeRange(r.value)}
                 >
                   {r.label}
                 </Button>
@@ -368,6 +404,7 @@ export function Watchlist() {
                   ? formatCurrency(q.price, q.currency || "USD")
                   : "—";
               const change = q?.change_pct ?? null;
+              const priceDate = laggingDate(q, quotes);
               const sparkColor =
                 change === null
                   ? "text-muted-foreground"
@@ -386,6 +423,7 @@ export function Watchlist() {
                     <p className="truncate text-sm font-medium">{displayName}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       {item.ticker}
+                      {priceDate && ` · precio del ${priceDate}`}
                     </p>
                   </div>
                   <svg

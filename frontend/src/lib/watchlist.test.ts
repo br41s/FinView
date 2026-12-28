@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { changeClass, parseTickers, sortWatchRows, sparkPoints } from "./watchlist";
+import {
+  changeClass,
+  laggingDate,
+  parseTickers,
+  quotesStatus,
+  sortWatchRows,
+  sparkPoints,
+} from "./watchlist";
 
 describe("parseTickers", () => {
   it("splits on commas, semicolons, whitespace and newlines", () => {
@@ -108,5 +115,45 @@ describe("sortWatchRows", () => {
     const copy = [...rows];
     sortWatchRows(rows, changeOf, "losers");
     expect(rows).toEqual(copy);
+  });
+});
+
+describe("quotesStatus", () => {
+  const now = new Date(2026, 11, 28, 16, 30);
+  const at = (d: Date) => ({ as_of: d.toISOString() });
+
+  it("dates the newest price and says when newer ones are coming", () => {
+    const rows = [at(new Date(2026, 11, 28, 9, 5)), at(new Date(2026, 11, 28, 16, 15))];
+    expect(quotesStatus(rows, false, now)).toBe("Precios consultados a las 16:15");
+    expect(quotesStatus(rows, true, now)).toBe(
+      "Precios consultados a las 16:15 · actualizando…",
+    );
+  });
+
+  it("adds the day when the prices are not from today", () => {
+    expect(quotesStatus([at(new Date(2026, 11, 22, 16, 15))], true, now)).toBe(
+      "Precios consultados el 22 dic a las 16:15 · actualizando…",
+    );
+  });
+
+  it("says it is loading only while it is", () => {
+    expect(quotesStatus([{ as_of: null }], true, now)).toBe("Cargando precios…");
+    expect(quotesStatus([], false, now)).toBe("");
+  });
+});
+
+describe("laggingDate", () => {
+  const fresh = { as_of: new Date(2026, 11, 28, 16, 15).toISOString() };
+  const old = { as_of: new Date(2026, 11, 22, 16, 15).toISOString() };
+
+  it("dates only the price that stopped updating", () => {
+    expect(laggingDate(old, [fresh, old])).toBe("22 dic");
+    expect(laggingDate(fresh, [fresh, old])).toBeNull();
+  });
+
+  it("is null when the whole list is equally old or there is no price", () => {
+    expect(laggingDate(old, [old, old])).toBeNull();
+    expect(laggingDate({ as_of: null }, [fresh])).toBeNull();
+    expect(laggingDate(undefined, [fresh])).toBeNull();
   });
 });

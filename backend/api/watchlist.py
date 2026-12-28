@@ -3,7 +3,7 @@
 import logging
 import re
 import time
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy.exc import IntegrityError
@@ -45,6 +45,9 @@ def _normalise(raw: str) -> str:
 # (it runs without a Budget on purpose, see watchlist_quotes._build_rows).
 _TICKER_RE = re.compile(r"[A-Z0-9^][A-Z0-9.\-=^]{0,19}")
 MAX_WATCH = 200
+
+
+QuoteRange = Annotated[Literal["1D", "1W", "1M", "1Y"], Query(alias="range")]
 
 
 def _full() -> str:
@@ -184,22 +187,29 @@ def remove_watch_item(item_id: int, db: DbSession, user: CurrentUser):
     db.commit()
 
 
-@router.get("/quotes", response_model=list[WatchQuoteOut])
-def list_watch_quotes(
-    db: DbSession,
-    user: CurrentUser,
-    range_: Literal["1D", "1W", "1M", "1Y"] = Query("1D", alias="range"),
-):
+def _watched(db, user_id: int) -> list[tuple[str, str]]:
     items = (
-        db.query(FollowedInstrument)
+        db.query(FollowedInstrument.ticker, FollowedInstrument.name)
         .filter(
-            FollowedInstrument.user_id == user.id,
+            FollowedInstrument.user_id == user_id,
             FollowedInstrument.watch_enabled.is_(True),
         )
         .order_by(FollowedInstrument.created_at, FollowedInstrument.id)
+        # The cap above is checked before insert, so concurrent adds can overshoot it;
+        # the clamp keeps the single un-budgeted Yahoo download bounded regardless.
+        .limit(MAX_WATCH)
         .all()
     )
-    # The cap above is checked before insert, so concurrent adds can overshoot it;
-    # the clamp keeps the single un-budgeted Yahoo download bounded regardless.
-    rows = watchlist_quotes.build_quotes([(i.ticker, i.name) for i in items[:MAX_WATCH]], range_)
-    return [WatchQuoteOut(**row) for row in rows]
+    return [(i.ticker, i.name) for i in items]
+
+
+@router.get("/quotes/stored", response_model=list[WatchQuoteOut])
+def list_stored_quotes(db: DbSession, user: CurrentUser, range_: QuoteRange = "1D"):
+    """The last known quotes, straight from the database: never waits for Yahoo."""
+    return watchlist_quotes.stored_quotes(db, _watched(db, user.id), range_)
+
+
+@router.get("/quotes", response_model=list[WatchQuoteOut])
+def list_watch_quotes(db: DbSession, user: CurrentUser, range_: QuoteRange = "1D"):
+    """Current quotes: asks Yahoo for the ones older than a few minutes."""
+    return watchlist_quotes.build_quotes(db, _watched(db, user.id), range_)

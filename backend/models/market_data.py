@@ -4,8 +4,10 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
     Date,
     DateTime,
+    Float,
     Index,
     Numeric,
     String,
@@ -63,6 +65,34 @@ class SessionClose(Base):
 
     __table_args__ = (
         UniqueConstraint("yahoo_ticker", "session_date"),
+    )
+
+
+class WatchQuote(Base):
+    """The last watchlist quote Yahoo gave for one ticker and range.
+
+    The watchlist paints from here at once and refreshes in a second request; in-memory
+    rows died with every cold start, so opening it always meant waiting for Yahoo.
+
+    `fetched_at` dates the price; `checked_at` dates the last time Yahoo was asked. A
+    ticker Yahoo has nothing for only moves `checked_at`: its last known price survives
+    with its own date, and it is not asked for again on every poll. Both naive UTC.
+    Global: a ticker's quote describes no user.
+    """
+
+    __tablename__ = "watch_quotes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticker: Mapped[str] = mapped_column(String(20), nullable=False)
+    range_key: Mapped[str] = mapped_column(String(2), nullable=False)
+    price: Mapped[float | None] = mapped_column(Float)
+    change_pct: Mapped[float | None] = mapped_column(Float)
+    spark: Mapped[list] = mapped_column(JSON, default=list)
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime)
+    checked_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("ticker", "range_key"),
     )
 
 

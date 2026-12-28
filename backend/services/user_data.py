@@ -41,6 +41,7 @@ GLOBAL_TABLES = frozenset({
     "session_closes",
     "split_history_cache",
     "ticker_map",
+    "watch_quotes",
 })
 
 _USERS = User.__table__

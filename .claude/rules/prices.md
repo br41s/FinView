@@ -4,6 +4,8 @@ paths:
   - "backend/services/ticker_map.py"
   - "backend/services/split_history.py"
   - "backend/services/yahoo_budget.py"
+  - "backend/services/watchlist_quotes.py"
+  - "backend/api/watchlist.py"
   - "backend/services/data_supervisor.py"
   - "backend/services/portfolio_service.py"
   - "backend/api/portfolio.py"
@@ -42,3 +44,13 @@ paths:
   cached failure. `threads=True` does not help: one global cookie lock serializes the
   stalls, so 3 tickers cost 4×30s, not 30s. A test asserting "a timeout is configured"
   passes while production hangs — assert the loop stops instead.
+- The dashboard watchlist never makes the page wait for Yahoo. `watch_quotes` keeps the last
+  answer per ticker and range; `GET /watchlist/quotes/stored` returns it at once and the page
+  asks `GET /watchlist/quotes` for the refresh in a second request (over 5 minutes old, and only
+  the tickers that need it). Before 2026-12-28 the prices lived in memory for 5 minutes and
+  every visit waited 13-45 s (Cloud Run logs). A ticker Yahoo has nothing for keeps its last
+  price with its own date; an empty answer for all of them is never stored.
+- `yf.download(threads=8)` is a placebo too: `multitasking` sizes its pool from the CPU count when
+  yfinance is imported, and with one CPU it fetches ticker after ticker. An int passed to
+  `yahoo_budget.download(threads=)` gets a real pool of that size. Test the peak concurrency,
+  not the argument.
