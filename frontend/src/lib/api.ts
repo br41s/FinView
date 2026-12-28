@@ -130,6 +130,8 @@ export interface WatchQuote {
   price: number | null;
   change_pct: number | null;
   spark: number[];
+  /** When Yahoo gave this price (ISO, UTC); null when it never has. */
+  as_of: string | null;
 }
 
 export type WatchRange = "1D" | "1W" | "1M" | "1Y";
@@ -898,6 +900,10 @@ export const api = {
   // Watchlist
   watchlist: {
     list: () => fetchJSON<WatchItem[]>("/watchlist"),
+
+    /** Last known prices, at once. `quotes` refreshes them and can take many seconds. */
+    storedQuotes: (range: WatchRange) =>
+      fetchJSON<WatchQuote[]>(`/watchlist/quotes/stored?range=${range}`),
 
     quotes: (range: WatchRange) =>
       fetchJSON<WatchQuote[]>(`/watchlist/quotes?range=${range}`),

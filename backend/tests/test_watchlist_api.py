@@ -1,6 +1,8 @@
 """Tests for the dashboard watchlist API and quote builder."""
 
-from datetime import date
+import time
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -11,7 +13,7 @@ from sqlalchemy.pool import StaticPool
 
 from backend.api.watchlist import router as watchlist_router
 from backend.database import get_db
-from backend.models import Base, FollowedInstrument, User
+from backend.models import Base, FollowedInstrument, User, WatchQuote
 from backend.services import watchlist_quotes, zonas_clave_analyzer
 from backend.services.auth_service import create_access_token, hash_password
 
@@ -43,13 +45,6 @@ def _no_name_search(monkeypatch):
     monkeypatch.setattr(zonas_clave_analyzer, "search_tickers", lambda q, n=8: [])
 
 
-@pytest.fixture(autouse=True)
-def _clear_quotes_cache():
-    watchlist_quotes._QUOTES_CACHE.clear()
-    yield
-    watchlist_quotes._QUOTES_CACHE.clear()
-
-
 def _seed(db, email: str = "a@example.com") -> User:
     user = User(email=email, name="N", password_hash=hash_password(PASSWORD))
     db.add(user)
@@ -79,6 +74,7 @@ class FakeYahoo:
         budget=None,
         previous=None,
         sessions=None,
+        threads=True,
     ):
         self.calls.append((list(tickers), period, interval))
         if interval == "1d":
@@ -354,10 +350,147 @@ def test_watchlist_capped_per_user(db, client, monkeypatch):
     assert res.json()["detail"] == "La watchlist admite hasta 3 valores"
 
 
-def test_quotes_cache_sweeps_expired_entries(monkeypatch):
+def _age(db, **delta):
+    """Make every stored quote look older than it is."""
+    for row in db.query(WatchQuote):
+        row.checked_at -= timedelta(**delta)
+        if row.fetched_at:
+            row.fetched_at -= timedelta(**delta)
+    db.commit()
+
+
+class TestStoredQuotes:
+    def _follow(self, client, user, *tickers):
+        client.post("/api/watchlist/bulk", json={"tickers": list(tickers)}, headers=_auth(user))
+
+    def _get(self, client, user, path="quotes", range_="1D"):
+        res = client.get(f"/api/watchlist/{path}?range={range_}", headers=_auth(user))
+        assert res.status_code == 200
+        return {row["ticker"]: row for row in res.json()}
+
+    def test_stored_never_calls_yahoo_and_keeps_old_prices(self, db, client, monkeypatch):
+        user = _seed(db)
+        fake = FakeYahoo(daily={"AAPL": [100.0, 110.0]})
+        monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", fake)
+        self._follow(client, user, "AAPL")
+
+        never = self._get(client, user, "quotes/stored")["AAPL"]
+        assert (never["price"], never["as_of"]) == (None, None)
+        assert fake.calls == []
+
+        live = self._get(client, user)["AAPL"]
+        _age(db, days=3)
+        calls = len(fake.calls)
+        old = self._get(client, user, "quotes/stored")["AAPL"]
+        assert len(fake.calls) == calls
+        assert (old["price"], old["change_pct"]) == (110.0, 10.0)
+        assert old["as_of"] < live["as_of"]
+        assert old["as_of"].endswith("Z")  # the browser must not read it as local time
+
+    def test_ranges_do_not_share_a_quote(self, db, client, monkeypatch):
+        user = _seed(db)
+        fake = FakeYahoo(daily={"AAPL": [100.0, 110.0]})
+        monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", fake)
+        self._follow(client, user, "AAPL")
+        self._get(client, user)
+        assert self._get(client, user, "quotes/stored", "1Y")["AAPL"]["price"] is None
+
+    def test_adding_a_ticker_only_asks_for_that_one(self, db, client, monkeypatch):
+        user = _seed(db)
+        fake = FakeYahoo(daily={"AAPL": [1.0, 2.0], "MSFT": [3.0, 4.0]})
+        monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", fake)
+        self._follow(client, user, "AAPL")
+        self._get(client, user)
+        fake.calls.clear()
+        self._follow(client, user, "MSFT")
+        rows = self._get(client, user)
+        assert [c[0] for c in fake.calls] == [["MSFT"], ["MSFT"]]
+        assert (rows["AAPL"]["price"], rows["MSFT"]["price"]) == (2.0, 4.0)
+
+    def test_expired_quotes_are_refreshed(self, db, client, monkeypatch):
+        user = _seed(db)
+        fake = FakeYahoo(daily={"AAPL": [100.0, 110.0]})
+        monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", fake)
+        self._follow(client, user, "AAPL")
+        self._get(client, user)
+        _age(db, minutes=6)
+        fake.daily = {"AAPL": [100.0, 120.0]}
+        assert self._get(client, user)["AAPL"]["price"] == 120.0
+        assert db.query(WatchQuote).count() == 1
+
+    def test_ticker_yahoo_drops_keeps_its_price_with_its_own_date(self, db, client, monkeypatch):
+        user = _seed(db)
+        fake = FakeYahoo(daily={"AAPL": [1.0, 2.0], "OLD.MC": [5.0, 6.0]})
+        monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", fake)
+        self._follow(client, user, "AAPL", "OLD.MC")
+        self._get(client, user)
+        _age(db, days=2)
+        fake.daily = {"AAPL": [1.0, 3.0]}
+        rows = self._get(client, user)
+        assert rows["OLD.MC"]["price"] == 6.0
+        assert rows["OLD.MC"]["as_of"] < rows["AAPL"]["as_of"]
+        fake.calls.clear()
+        self._get(client, user)
+        assert fake.calls == []  # not asked again on every poll
+
+    @pytest.mark.parametrize("broken", [False, True])
+    def test_yahoo_down_is_not_remembered(self, db, client, monkeypatch, broken):
+        user = _seed(db)
+        good = FakeYahoo(daily={"AAPL": [100.0, 110.0]})
+        monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", good)
+        self._follow(client, user, "AAPL")
+        self._get(client, user)
+        _age(db, minutes=6)
+
+        def boom(*args, **kwargs):
+            raise RuntimeError("Yahoo")
+
+        down = boom if broken else FakeYahoo()
+        monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", down)
+        assert self._get(client, user)["AAPL"]["price"] == 110.0
+        good.daily = {"AAPL": [100.0, 130.0]}
+        monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", good)
+        assert self._get(client, user)["AAPL"]["price"] == 130.0
+
+    @pytest.mark.parametrize(
+        ("range_", "calls"),
+        [
+            ("1D", [("1mo", "1d"), ("1d", "5m")]),
+            ("1W", [("1mo", "1d"), ("5d", "1h")]),
+            ("1M", [("3mo", "1d")]),
+            ("1Y", [("1y", "1d")]),
+        ],
+    )
+    def test_each_range_asks_only_for_the_history_it_shows(
+        self, db, client, monkeypatch, range_, calls
+    ):
+        user = _seed(db)
+        fake = FakeYahoo(daily={"AAPL": [100.0, 110.0]})
+        monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", fake)
+        self._follow(client, user, "AAPL")
+        self._get(client, user, range_=range_)
+        assert [c[1:] for c in fake.calls] == calls
+
+
+def test_simultaneous_refreshes_download_once(tmp_path, monkeypatch):
+    """The page polls every minute; a slow refresh must not be started twice."""
+    engine = create_engine(
+        f"sqlite:///{tmp_path}/q.db", connect_args={"check_same_thread": False}
+    )
+    Base.metadata.create_all(engine)
+    make = sessionmaker(bind=engine)
     fake = FakeYahoo(daily={"AAPL": [1.0, 2.0]})
-    monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", fake)
-    watchlist_quotes._QUOTES_CACHE[("1D", ("OLD",))] = ({}, 0.0)
-    watchlist_quotes.build_quotes([("AAPL", "")], "1D")
-    assert ("1D", ("OLD",)) not in watchlist_quotes._QUOTES_CACHE
-    assert ("1D", ("AAPL",)) in watchlist_quotes._QUOTES_CACHE
+
+    def slow(*args, **kwargs):
+        time.sleep(0.1)
+        return fake(*args, **kwargs)
+
+    monkeypatch.setattr(watchlist_quotes, "_fetch_yahoo_prices", slow)
+
+    def ask(_):
+        with make() as session:
+            return watchlist_quotes.build_quotes(session, [("AAPL", "")], "1D")[0]["price"]
+
+    with ThreadPoolExecutor(3) as pool:
+        assert list(pool.map(ask, range(3))) == [2.0, 2.0, 2.0]
+    assert len(fake.calls) == 2  # one refresh: daily + intraday

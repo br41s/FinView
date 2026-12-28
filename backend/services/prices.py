@@ -415,6 +415,7 @@ def _fetch_yahoo_prices(
     budget: Budget | None = None,
     previous: dict[str, float] | None = None,
     sessions: dict[str, list[tuple[date, float]]] | None = None,
+    threads: bool | int = True,
 ) -> dict[str, float]:
     """Fetch latest prices from Yahoo Finance. Returns dict[ticker, price].
 
@@ -431,6 +432,9 @@ def _fetch_yahoo_prices(
     wants: nobody can interrupt it, but a user is waiting and the happy path is a
     single round trip. With one, the work is split so the budget has somewhere to
     look — chunking without a budget would only add round trips and bound nothing.
+
+    "One batched call" is still one HTTP request per ticker inside yfinance. *threads*
+    is how many run at once; True leaves it to the CPU count, very few on Cloud Run.
     """
 
     groups = (
@@ -457,7 +461,7 @@ def _fetch_yahoo_prices(
                 interval=interval,
                 auto_adjust=True,
                 progress=False,
-                threads=True,
+                threads=threads,
             )
             out.update(_last_closes(data, group, previous, sessions))
         except Exception:

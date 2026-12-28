@@ -87,3 +87,36 @@ export function sortWatchRows<T extends { ticker: string; name: string }>(
     return mode === "gainers" ? cb - ca : ca - cb;
   });
 }
+
+type Dated = { as_of: string | null };
+
+function newestTime(quotes: Dated[]): number | null {
+  const times = quotes.flatMap((q) => (q.as_of ? [Date.parse(q.as_of)] : []));
+  return times.length > 0 ? Math.max(...times) : null;
+}
+
+const dayMonth = (d: Date) => d.toLocaleDateString("es-ES", { day: "numeric", month: "short" });
+
+/** How old the prices on screen are, and whether newer ones are on their way. */
+export function quotesStatus(quotes: Dated[], refreshing: boolean, now = new Date()): string {
+  const newest = newestTime(quotes);
+  if (newest === null) return refreshing ? "Cargando precios…" : "";
+  const at = new Date(newest);
+  const time = at.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  const when =
+    at.toDateString() === now.toDateString() ? `a las ${time}` : `el ${dayMonth(at)} a las ${time}`;
+  return `Precios consultados ${when}${refreshing ? " · actualizando…" : ""}`;
+}
+
+const LAGGING_MS = 60 * 60 * 1000;
+
+/**
+ * Date of a price Yahoo has stopped refreshing (a delisted ticker keeps its last one),
+ * or null when it is as recent as the rest of the list.
+ */
+export function laggingDate(quote: Dated | undefined, quotes: Dated[]): string | null {
+  const newest = newestTime(quotes);
+  if (!quote?.as_of || newest === null) return null;
+  const at = Date.parse(quote.as_of);
+  return newest - at > LAGGING_MS ? dayMonth(new Date(at)) : null;
+}

@@ -278,6 +278,7 @@ class WatchQuoteOut(BaseModel):
     price: float | None
     change_pct: float | None
     spark: list[float]
+    as_of: datetime | None  # when Yahoo gave this price (UTC); None = never
 
 
 class OptionsSnapshotOut(BaseModel):

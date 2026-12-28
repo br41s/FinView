@@ -147,6 +147,7 @@ La base de datos SQLite se crea automáticamente en `finview.db`, en la raíz de
 | `fred_rates` | Tipo libre de riesgo por divisa y series macro de FRED |
 | `eurex_product_cache` | Productos del fichero diario de Eurex |
 | `session_closes` | Cierres por sesión de cada ticker (Mundo vivo) |
+| `watch_quotes` | Última cotización de cada ticker de la watchlist del dashboard por rango; se muestra al entrar y se refresca si tiene más de 5 minutos |
 | `listing_profiles` | Tipo de activo y sector de Yahoo por ISIN |
 | `fiscal_profiles` | Respuestas del usuario para estimar su IRPF, por ejercicio |
 | `manual_savings_income` | Rendimientos y retenciones del ahorro introducidos a mano |
@@ -427,7 +428,7 @@ La cantidad abierta y el coste de cada ISIN salen de `portfolio_service.get_open
 ## 10. Tests
 
 ```bash
-# Todos los tests (1891; 148 se saltan sin los ficheros reales de broker en files/)
+# Todos los tests (1903; 148 se saltan sin los ficheros reales de broker en files/)
 pytest backend/tests/ -v
 
 # Solo un módulo

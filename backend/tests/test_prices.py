@@ -247,3 +247,47 @@ def test_a_failed_session_write_never_costs_the_valuation(monkeypatch):
     assert db.query(PriceCache).one().price == Decimal("20.5")
     assert db.query(SessionClose).count() == 0
     db.close()
+
+
+def test_download_threads_are_real_and_do_not_leak(monkeypatch):
+    """yfinance ignores `threads=8`; on one CPU it fetched ticker after ticker."""
+    import threading
+    import time
+
+    import multitasking
+    import pandas as pd
+    import yfinance.multi
+
+    from backend.services import yahoo_budget
+
+    guard = threading.Lock()
+    running = {"now": 0, "peak": 0}
+
+    class SlowTicker:
+        def __init__(self, ticker, *args, **kwargs):
+            pass
+
+        def history(self, **kwargs):
+            with guard:
+                running["now"] += 1
+                running["peak"] = max(running["peak"], running["now"])
+            time.sleep(0.05)
+            with guard:
+                running["now"] -= 1
+            index = pd.date_range("2026-01-01", periods=2)
+            return pd.DataFrame({"Close": [1.0, 2.0]}, index=index)
+
+    monkeypatch.setattr(yfinance.multi, "Ticker", SlowTicker)
+    # As on Cloud Run: one CPU, so the default pool runs one task at a time.
+    main = {"pool": None, "engine": threading.Thread, "name": "one-cpu", "threads": 0}
+    monkeypatch.setitem(multitasking.config["POOLS"], "one-cpu", main)
+    monkeypatch.setitem(multitasking.config, "POOL_NAME", "one-cpu")
+    tickers = [f"T{i}" for i in range(12)]
+
+    yahoo_budget.download(tickers, period="5d", progress=False)
+    assert running["peak"] == 1
+
+    data = yahoo_budget.download(tickers, period="5d", progress=False, threads=6)
+    assert running["peak"] == 6
+    assert data["Close"].shape[1] == 12
+    assert multitasking.config["POOL_NAME"] == "one-cpu"

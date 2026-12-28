@@ -25,6 +25,7 @@ import time
 
 from backend.services.lazy_import import lazy_module
 
+multitasking = lazy_module("multitasking")
 yf = lazy_module("yfinance")
 
 logger = logging.getLogger(__name__)
@@ -39,10 +40,26 @@ logger = logging.getLogger(__name__)
 _DOWNLOAD_LOCK = threading.Lock()
 
 
-def download(*args, **kwargs):
-    """``yf.download`` behind the process-wide lock. Every caller goes through here."""
+def download(*args, threads: bool | int = True, **kwargs):
+    """``yf.download`` behind the process-wide lock. Every caller goes through here.
+
+    An int in *threads* really runs that many requests at once. yfinance's own
+    ``threads=8`` does nothing: ``multitasking`` sizes its pool from the CPU count when
+    yfinance is imported, and on one CPU that means one ticker after another. So the
+    number gets a pool of its own here, and the default one is put back afterwards.
+    """
     with _DOWNLOAD_LOCK:
-        return yf.download(*args, **kwargs)
+        if isinstance(threads, bool):
+            return yf.download(*args, threads=threads, **kwargs)
+        yf.download  # noqa: B018 - loads yfinance, which creates the default pool
+        config = multitasking.config
+        before = config["POOL_NAME"], config["MAX_THREADS"]
+        multitasking.createPool("finview", threads=threads)
+        try:
+            return yf.download(*args, threads=threads, **kwargs)
+        finally:
+            config["POOL_NAME"], config["MAX_THREADS"] = before
+
 
 # One broker import. Two stalled lookups and the rest degrade to "unresolved",
 # which is the outcome a failed lookup already produces. A healthy lookup takes
