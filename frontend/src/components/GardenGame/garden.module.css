@@ -176,3 +176,21 @@
     padding: 56px 16px 64px;
   }
 }
+
+/* ── Motion (chrome only) ── */
+.life {
+  transition: color var(--fv-dur) ease;
+}
+
+.play:active {
+  background: var(--fv-ochre-dark);
+  scale: 0.98;
+}
+
+.quit {
+  transition: color 150ms ease;
+}
+
+.quit:hover {
+  color: var(--fv-ink);
+}

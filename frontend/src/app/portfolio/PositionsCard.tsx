@@ -28,12 +28,14 @@ const MOBILE_SORTS: { key: PositionSortKey; label: string }[] = [
 
 /** The positions with their search box and sort, as a table or as cards. */
 export function PositionsCard({
+  className,
   positions,
   pricesAsOf,
   onRetryPrices,
   ...rest
 }: Readonly<
   Omit<PositionsListProps, "sort" | "onSort"> & {
+    className?: string;
     pricesAsOf: string | null;
     onRetryPrices: () => void;
   }
@@ -45,7 +47,7 @@ export function PositionsCard({
   const note = pricesNote(pricesAsOf, rest.priceState);
 
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle>
           Posiciones ({filtered ? `${visible.length} de ${positions.length}` : positions.length})
@@ -106,7 +108,7 @@ export function PositionsCard({
               onSort={(key) => setSort((s) => nextSort(s, key))}
               {...rest}
             />
-            <PositionsMobileList positions={visible} {...rest} />
+            <PositionsMobileList positions={visible} sort={sort} {...rest} />
           </>
         )}
       </CardContent>

@@ -1,5 +1,9 @@
 "use client";
 
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
+import { Collapse } from "@/components/motion/Collapse";
+import { useFlipRows } from "@/components/motion/useFlipRows";
+import { usePresence } from "@/components/motion/usePresence";
 import { Badge } from "@/components/ui/badge";
 import { fmt } from "@/lib/format";
 
@@ -7,6 +11,8 @@ import {
   ExpandButton,
   GeoBadge,
   plClassOf,
+  PlAmount,
+  PlPercent,
   PricedValue,
   tickerOf,
   ZonasButton,
@@ -20,6 +26,7 @@ import type { PositionsListProps } from "./types";
 export function PositionsMobileList({
   positions,
   priceState,
+  sort,
   expandedIsin,
   details,
   loadingDetail,
@@ -31,16 +38,18 @@ export function PositionsMobileList({
   ohlcByIsin,
   chartScope,
   setChartScope,
-}: Omit<PositionsListProps, "sort" | "onSort">) {
+}: Omit<PositionsListProps, "onSort">) {
+  const listRef = useFlipRows<HTMLDivElement>(sort ? `${sort.key}:${sort.dir}` : "");
+  // As in PositionsTable: no slide while a detail is open, its height moves on its own.
+  const slides = !usePresence(expandedIsin !== null);
   return (
-    <div className="divide-y sm:hidden">
+    <div ref={listRef} className="divide-y sm:hidden">
       {positions.map((p) => {
         const isExpanded = expandedIsin === p.isin;
         const plClass = plClassOf(p);
-        const plSign = p.unrealized_pl_eur != null && p.unrealized_pl_eur >= 0 ? "+" : "";
-
+        const key = `${p.isin}-${p.broker}`;
         return (
-          <div key={`${p.isin}-${p.broker}`} className="p-3">
+          <div key={key} data-flip-key={slides ? key : undefined} className="p-3">
             <div
               className="flex cursor-pointer items-start justify-between gap-2"
               onClick={() => onExpand(p.isin)}
@@ -70,16 +79,25 @@ export function PositionsMobileList({
               <div className="shrink-0 text-right">
                 <p className="font-medium tabular-nums fv-sensitive">
                   <PricedValue state={priceState} value={p.market_value_eur}>
-                    {fmt(p.market_value_eur)} €
+                    <AnimatedNumber
+                      value={p.market_value_eur}
+                      flash
+                      format={(v) => `${fmt(v)} €`}
+                    />
                   </PricedValue>
                 </p>
                 {(priceState !== "loading" || p.unrealized_pl_eur != null) && (
                   <p
                     className={`text-xs tabular-nums fv-sensitive ${p.unrealized_pl_eur != null ? plClass : "text-muted-foreground"}`}
                   >
-                    {p.unrealized_pl_eur != null
-                      ? `${plSign}${fmt(p.unrealized_pl_eur)} € (${plSign}${fmt(p.unrealized_pl_pct)}%)`
-                      : "—"}
+                    {p.unrealized_pl_eur != null ? (
+                      <>
+                        <PlAmount value={p.unrealized_pl_eur} /> (
+                        <PlPercent value={p.unrealized_pl_pct} />)
+                      </>
+                    ) : (
+                      "—"
+                    )}
                   </p>
                 )}
               </div>
@@ -103,7 +121,7 @@ export function PositionsMobileList({
               </div>
             </div>
 
-            {isExpanded && (
+            <Collapse open={isExpanded}>
               <div className="mt-3 border-t pt-3">
                 <PositionDetailPanel
                   p={p}
@@ -115,7 +133,7 @@ export function PositionsMobileList({
                   setChartScope={setChartScope}
                 />
               </div>
-            )}
+            </Collapse>
           </div>
         );
       })}

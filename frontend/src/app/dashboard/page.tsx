@@ -24,8 +24,18 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList } from "@/components/ui/tabs";
 import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
 import { bestEffort } from "@/lib/bestEffort";
+import { cn } from "@/lib/utils";
 
-import { CountryBadge, DashboardSkeleton, EmptyState, IrpfSummary } from "./parts";
+import {
+  CountryBadge,
+  DashboardSkeleton,
+  EmptyState,
+  IrpfSummary,
+  LoadingPill,
+  PageSkeleton,
+  PanelSkeleton,
+  TableSkeleton,
+} from "./parts";
 import { useDashboardData } from "./useDashboardData";
 
 // Each view is its own download. The charts one (recharts) is the default, so
@@ -35,26 +45,26 @@ const ChartsView = dynamic(() => importChartsView().then((m) => m.ChartsView), {
   loading: DashboardSkeleton,
 });
 const ImportView = dynamic(() => import("./ImportView").then((m) => m.ImportView), {
-  loading: DashboardSkeleton,
+  loading: PanelSkeleton,
 });
 const Watchlist = dynamic(() => import("@/components/Watchlist").then((m) => m.Watchlist), {
-  loading: DashboardSkeleton,
+  loading: PanelSkeleton,
 });
 const DividendYieldTable = dynamic(
   () => import("@/components/DividendYieldTable").then((m) => m.DividendYieldTable),
-  { loading: DashboardSkeleton },
+  { loading: TableSkeleton },
 );
 const DividendsTable = dynamic(
   () => import("@/components/DividendsTable").then((m) => m.DividendsTable),
-  { loading: DashboardSkeleton },
+  { loading: TableSkeleton },
 );
 const CasillasTable = dynamic(
   () => import("@/components/CasillasTable").then((m) => m.CasillasTable),
-  { loading: DashboardSkeleton },
+  { loading: TableSkeleton },
 );
 const CapitalGainsTable = dynamic(
   () => import("@/components/CapitalGainsTable").then((m) => m.CapitalGainsTable),
-  { loading: DashboardSkeleton },
+  { loading: TableSkeleton },
 );
 const DeclaracionView = dynamic(
   () => import("@/components/DeclaracionView").then((m) => m.DeclaracionView),
@@ -94,7 +104,7 @@ export default function Home() {
   // useSearchParams (in DashboardContent) requires a Suspense boundary at build
   // time — same pattern as /billing and /pricing.
   return (
-    <Suspense fallback={<DashboardSkeleton />}>
+    <Suspense fallback={<PageSkeleton />}>
       <DashboardContent />
     </Suspense>
   );
@@ -103,8 +113,17 @@ export default function Home() {
 function DashboardContent() {
   const searchParams = useSearchParams();
   const { privacy, togglePrivacy } = usePrivacyToggle();
-  const { year, selectYear, reload, core, secondary, loading, secondaryLoading, error } =
-    useDashboardData();
+  const {
+    year,
+    selectYear,
+    reload,
+    core,
+    coreYear,
+    secondary,
+    loading,
+    secondaryLoading,
+    error,
+  } = useDashboardData();
   const [view, setView] = useState<View>("graficas");
   // Country filter, stamped with the year it was set for: changing the year
   // drops it.
@@ -143,6 +162,19 @@ function DashboardContent() {
   const data = !error && core && core.stats.total_transactions > 0 ? core : null;
   const fiscalYears = core?.stats.fiscal_years ?? [];
   const ownsItsData = view === "importar" || view === "watchlist";
+  // Another year is loading: the previous one stays on screen, dimmed and inert,
+  // under its own year. Mi declaración loads for itself and shows its own skeleton.
+  const stale = loading && data !== null && !ownsItsData && view !== "declaracion";
+  // The entrance replays when what is shown changes kind, never on a refresh.
+  const contentKey = ownsItsData
+    ? view
+    : loading && !data
+      ? "loading"
+      : error
+        ? "error"
+        : data
+          ? view
+          : "empty";
 
   function renderView() {
     if (view === "importar") return <ImportView onChanged={reload} />;
@@ -154,7 +186,7 @@ function DashboardContent() {
         return (
           <ChartsView
             data={data}
-            year={year}
+            year={coreYear}
             country={country}
             onCountryChange={setCountry}
             onShowDividends={() => setView("dividendos")}
@@ -163,7 +195,7 @@ function DashboardContent() {
       case "rendimiento":
         if (secondary.dividendYield.length > 0)
           return <DividendYieldTable data={secondary.dividendYield} />;
-        if (secondaryLoading) return <DashboardSkeleton />;
+        if (secondaryLoading) return <TableSkeleton />;
         return (
           <EmptyState
             icon={TrendingUp}
@@ -211,7 +243,7 @@ function DashboardContent() {
             <CasillasTable
               casillas={data.casillas}
               dividendsByCountry={data.divByCountry}
-              fiscalYear={year}
+              fiscalYear={coreYear}
             />
           </>
         );
@@ -261,7 +293,7 @@ function DashboardContent() {
 
   function renderContent() {
     if (ownsItsData) return renderView();
-    if (loading) return <DashboardSkeleton />;
+    if (loading && !data) return <DashboardSkeleton />;
     if (error) return <ErrorState message={error} onRetry={reload} />;
     if (!data)
       return (
@@ -320,7 +352,18 @@ function DashboardContent() {
 
       <main data-privacy={privacy ? "true" : "false"}>
         <TermsBanner />
-        {renderContent()}
+        {stale && <LoadingPill />}
+        <div
+          key={contentKey}
+          inert={stale}
+          aria-busy={stale}
+          className={cn(
+            "fv-enter transition-opacity duration-(--fv-dur) motion-reduce:transition-none",
+            stale && "opacity-50",
+          )}
+        >
+          {renderContent()}
+        </div>
       </main>
     </div>
   );

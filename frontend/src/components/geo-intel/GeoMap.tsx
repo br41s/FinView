@@ -102,7 +102,7 @@ export function GeoMap({
   );
 
   return (
-    <div className={`relative h-full w-full overflow-hidden ${animate ? "geo-animate" : ""}`}>
+    <div className={`fv-fade relative h-full w-full overflow-hidden ${animate ? "geo-animate" : ""}`}>
       <style>{`
         @keyframes geoPulse {
           0%, 100% { transform: scale(1); opacity: 0.95; }
@@ -110,6 +110,11 @@ export function GeoMap({
         }
         .geo-pulse { transform-box: fill-box; transform-origin: center; animation: geoPulse 2s cubic-bezier(0.2,0.8,0.2,1) infinite; }
         .geo-animate .rsm-zoomable-group { transition: transform 900ms cubic-bezier(0.16, 1, 0.3, 1); }
+        .geo-dot { transition: r 160ms ease-out, stroke-width 160ms ease-out; }
+        @media (prefers-reduced-motion: reduce) {
+          .geo-pulse { animation: none; }
+          .geo-animate .rsm-zoomable-group, .geo-dot { transition: none; }
+        }
       `}</style>
       <ComposableMap
         projection="geoEqualEarth"
@@ -253,6 +258,7 @@ export function GeoMap({
                 )}
                 {isSelected && (
                   <circle
+                    className="fv-fade"
                     r={r + 4}
                     fill="none"
                     stroke="var(--fv-ochre)"
@@ -261,6 +267,7 @@ export function GeoMap({
                   />
                 )}
                 <circle
+                  className="geo-dot"
                   r={emphasized ? r * 0.8 : r * 0.55}
                   fill={color}
                   fillOpacity={0.9}
@@ -268,7 +275,7 @@ export function GeoMap({
                   strokeWidth={emphasized ? 1.4 : 1}
                 />
                 {hoverId === s.id && (
-                  <g transform={`translate(${r + 6}, -${r})`}>
+                  <g className="fv-fade" transform={`translate(${r + 6}, -${r})`}>
                     <rect
                       x={0}
                       y={0}

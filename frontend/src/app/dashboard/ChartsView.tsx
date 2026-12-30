@@ -54,7 +54,7 @@ export function ChartsView({
             onCountryClick={onCountryChange}
           />
           {country && (
-            <div className="flex items-center gap-2 px-1 text-sm">
+            <div className="fv-fade flex items-center gap-2 px-1 text-sm">
               <span className="text-muted-foreground">Filtro activo:</span>
               <CountryBadge country={country} onClear={() => onCountryChange(null)} />
               <Button

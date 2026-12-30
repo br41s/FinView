@@ -81,7 +81,8 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
     chain: Chain | null;
   } | null>(null);
 
-  const [loadedOhlc, setLoadedOhlc] = useState<{ key: string; bars: OhlcBar[] } | null>(null);
+  // `symbol` alone keeps the previous period's candles drawn while the next one loads.
+  const [loadedOhlc, setLoadedOhlc] = useState<{ symbol: string; bars: OhlcBar[] } | null>(null);
   const [scope, setScope] = useState<ChartScope>("1A");
 
   const expirations = loadedExpirations?.symbol === symbol ? loadedExpirations.expirations : null;
@@ -90,7 +91,7 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
   const chainKey = `${symbol}:${expiry}`;
   const chain = loadedChain?.symbol === symbol ? loadedChain.chain : null;
   const chainLoading = expiry != null && loadedChain?.key !== chainKey;
-  const ohlc = loadedOhlc?.key === `${symbol}:${scope}` ? loadedOhlc.bars : null;
+  const ohlc = loadedOhlc?.symbol === symbol ? loadedOhlc.bars : null;
 
   // Load expirations once per symbol.
   useEffect(() => {
@@ -133,15 +134,14 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
   // Underlying OHLC for the strikes-overlay chart (ported from the old Cartera view).
   useEffect(() => {
     let cancelled = false;
-    const key = `${symbol}:${scope}`;
     const { period, interval } = SCOPE_PARAMS[scope];
     api.charts
       .priceHistory(symbol, period, interval)
       .then((b) => {
-        if (!cancelled) setLoadedOhlc({ key, bars: b });
+        if (!cancelled) setLoadedOhlc({ symbol, bars: b });
       })
       .catch(() => {
-        if (!cancelled) setLoadedOhlc({ key, bars: [] });
+        if (!cancelled) setLoadedOhlc({ symbol, bars: [] });
       });
     return () => {
       cancelled = true;
@@ -221,7 +221,7 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
         )}
 
         {analysis && !aiLoading && (
-          <div className="space-y-3">
+          <div className="fv-enter space-y-3">
             {/* Summary chips */}
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-medium">{fmt(analysis.summary.current_price)}</span>
@@ -253,7 +253,7 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
 
       {/* Underlying chart with spot + near-money strikes from the selected expiry */}
       {ohlc && ohlc.length > 0 && (
-        <div>
+        <div className="fv-fade">
           <div className="mb-1 flex items-center justify-end gap-0.5">
             {CHART_SCOPES.map((s) => (
               <button
@@ -282,7 +282,7 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
               <button
                 disabled={expIdx === 0}
                 onClick={() => setExpIdxState({ symbol, idx: Math.max(0, expIdx - 1) })}
-                className="rounded p-0.5 hover:bg-muted disabled:opacity-30"
+                className="rounded p-0.5 transition-[background-color,opacity] hover:bg-muted disabled:opacity-30"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
               </button>
@@ -295,7 +295,7 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
                 onClick={() =>
                   setExpIdxState({ symbol, idx: Math.min(expirations.length - 1, expIdx + 1) })
                 }
-                className="rounded p-0.5 hover:bg-muted disabled:opacity-30"
+                className="rounded p-0.5 transition-[background-color,opacity] hover:bg-muted disabled:opacity-30"
               >
                 <ChevronRight className="h-3.5 w-3.5" />
               </button>
@@ -312,7 +312,7 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
         ) : rows.length === 0 ? (
           <p className="py-4 text-center text-xs text-muted-foreground">Sin datos para este vencimiento.</p>
         ) : (
-          <div className="max-h-64 overflow-auto rounded-lg border">
+          <div className="fv-fade max-h-64 overflow-auto rounded-lg border">
             <table className="w-full text-right text-xs tabular-nums">
               <thead className="sticky top-0 bg-muted/80 text-[10px] uppercase text-muted-foreground">
                 <tr>

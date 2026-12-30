@@ -431,7 +431,9 @@
 ::view-transition-new(.fv-page) {
   animation: fv-enter 280ms var(--fv-ease) both;
 }
+/* Above the arriving page, whose own background would fade in over them. */
 ::view-transition-group(.fv-shared) {
+  z-index: 1;
   animation-duration: 280ms;
   animation-timing-function: var(--fv-ease);
 }

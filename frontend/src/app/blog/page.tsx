@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { PublicNav } from '@/components/PublicNav';
 import { PublicFooter } from '@/components/PublicFooter';
 import styles from './blog.module.css';
@@ -99,7 +100,7 @@ export default function BlogPage() {
                   </div>
                   <h2 className={styles.postTitle}>{title}</h2>
                   <p className={styles.postExcerpt}>{excerpt}</p>
-                  <a href={`/blog/${slug}`} className={styles.postLink}>Leer artículo →</a>
+                  <Link href={`/blog/${slug}`} prefetch={false} className={styles.postLink}>Leer artículo <span className={styles.postArrow}>→</span></Link>
                 </div>
               </article>
             );
@@ -150,8 +151,8 @@ export default function BlogPage() {
         <h2 className={styles.ctaTitle}>¿Listo para ver cómo crecen tus dividendos?</h2>
         <p className={styles.ctaLead}>Importa tu cartera y ten tus métricas listas en menos de un minuto.</p>
         <div className={styles.ctaButtons}>
-          <a href="/register" className={styles.ctaPrimary}>Crear cuenta gratis →</a>
-          <a href="/features" className={styles.ctaSecondary}>Ver funcionalidades</a>
+          <Link href="/register" className={styles.ctaPrimary}>Crear cuenta gratis →</Link>
+          <Link href="/features" className={styles.ctaSecondary}>Ver funcionalidades</Link>
         </div>
       </section>
 

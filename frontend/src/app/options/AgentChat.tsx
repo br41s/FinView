@@ -60,14 +60,14 @@ export function AgentChat() {
       {/* Messages */}
       <CardContent className="flex-1 overflow-y-auto space-y-3 py-4">
         {messages.length === 0 && (
-          <p className="text-center text-sm text-muted-foreground py-8">
+          <p className="fv-fade text-center text-sm text-muted-foreground py-8">
             Empieza con una pregunta — p.ej. &ldquo;¿Qué ticker tiene la IV más alta?&rdquo;
           </p>
         )}
         {messages.map((m, i) => (
           <div
             key={i}
-            className={`flex ${
+            className={`fv-enter flex ${
               m.role === "user" ? "justify-end" : "justify-start"
             }`}
           >
@@ -83,14 +83,14 @@ export function AgentChat() {
           </div>
         ))}
         {loading && (
-          <div className="flex justify-start">
+          <div className="fv-fade flex justify-start">
             <div className="rounded-xl bg-muted px-3 py-2 text-sm text-muted-foreground">
               Analizando...
             </div>
           </div>
         )}
         {error && (
-          <div className="flex justify-center">
+          <div className="fv-fade flex justify-center">
             <p className="text-xs text-destructive">{error}</p>
           </div>
         )}

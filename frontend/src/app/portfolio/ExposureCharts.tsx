@@ -16,6 +16,8 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingDots } from "@/components/loading-dots";
 import { ErrorState } from "@/components/ErrorState";
+import { Skeleton } from "@/components/ui/skeleton";
+import { prefersReducedMotion } from "@/lib/motion";
 import { formatEur } from "@/lib/format";
 import {
   type Exposure,
@@ -63,7 +65,7 @@ function BucketTooltip({ active, payload }: { active?: boolean; payload?: { payl
 
 function BucketDetail({ bucket, axis }: { bucket: ExposureBucket; axis: Axis }) {
   return (
-    <div className="mt-3 rounded-lg border border-border p-3 text-sm">
+    <div className="fv-fade mt-3 rounded-lg border border-border p-3 text-sm">
       <div className="mb-2 font-medium">
         {bucket.label} · {pct(bucket.pct)}
       </div>
@@ -138,7 +140,9 @@ function ExposureChart({
           <Bar
             dataKey="pct"
             radius={[0, 4, 4, 0]}
-            isAnimationActive={false}
+            isAnimationActive={!prefersReducedMotion()}
+            animationDuration={400}
+            animationEasing="ease-out"
             cursor="pointer"
             onClick={(_, index) => {
               const key = buckets[index]?.key ?? null;
@@ -213,13 +217,27 @@ function Sources({ exposure }: { exposure: Exposure }) {
   );
 }
 
+/** A chart on its way: a title and a few bars, the height of a short breakdown. */
+export function BarsSkeleton() {
+  return (
+    <div>
+      <Skeleton className="mb-3 h-4 w-24" />
+      <div className="space-y-2.5">
+        {["w-4/5", "w-3/5", "w-2/5", "w-1/4"].map((width) => (
+          <Skeleton key={width} className={`h-6 ${width}`} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function ExposureCharts({ ready }: { ready: boolean }) {
   const { exposure, error, reading, stalled, retry } = useExposure(ready);
 
   if (error) return <ErrorState message={error} onRetry={retry} />;
 
   return (
-    <Card>
+    <Card className="fv-enter">
       <CardHeader>
         <CardTitle>Exposición por sector y región</CardTitle>
         <CardDescription>
@@ -236,9 +254,16 @@ export function ExposureCharts({ ready }: { ready: boolean }) {
       </CardHeader>
       <CardContent className="space-y-6">
         {!exposure ? (
-          <LoadingDots text="Cargando exposición" />
+          <div
+            role="status"
+            aria-label="Cargando exposición"
+            className="grid gap-8 lg:grid-cols-2"
+          >
+            <BarsSkeleton />
+            <BarsSkeleton />
+          </div>
         ) : (
-          <>
+          <div className="fv-fade space-y-6">
             {(reading || stalled || exposure.unpriced.length > 0) && (
               <div className="space-y-1 text-xs text-muted-foreground">
                 {reading && <LoadingDots text="Leyendo informes anuales" />}
@@ -258,7 +283,7 @@ export function ExposureCharts({ ready }: { ready: boolean }) {
               <ExposureChart title="Región" axis="geography" buckets={exposure.geography} />
             </div>
             <Sources exposure={exposure} />
-          </>
+          </div>
         )}
       </CardContent>
     </Card>

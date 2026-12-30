@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import type { DividendYield } from "@/lib/types";
 import { SortHeader, type SortDir } from "@/components/SortHeader";
 import { formatEur, formatCurrency, plColor } from "@/lib/format";
+import { useFlipRows } from "@/components/motion/useFlipRows";
 
 type SortKey =
   | "name"
@@ -25,6 +26,7 @@ export function DividendYieldTable({
 }: Readonly<{ data: DividendYield[] }>) {
   const [sortKey, setSortKey] = useState<SortKey>("pl");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const bodyRef = useFlipRows<HTMLTableSectionElement>(`${sortKey}:${sortDir}`);
 
   const enriched = useMemo(
     () =>
@@ -137,7 +139,7 @@ export function DividendYieldTable({
               </SortHeader>
             </tr>
           </thead>
-          <tbody>
+          <tbody ref={bodyRef}>
             {sorted.map((d) => {
               const isNonEur = d.currency !== "EUR";
               const currencyTooltip = (() => {
@@ -151,7 +153,8 @@ export function DividendYieldTable({
               return (
                 <tr
                   key={d.isin}
-                  className="border-b border-border/50 hover:bg-muted/30"
+                  data-flip-key={d.isin}
+                  className="border-b border-border/50 transition-colors hover:bg-muted/30"
                 >
                   <td
                     className="py-2 text-foreground max-w-48 truncate"

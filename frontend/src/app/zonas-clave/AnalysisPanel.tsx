@@ -3,6 +3,7 @@
 import { TrendingDown, TrendingUp } from "lucide-react";
 
 import { ZonasClaveChart } from "@/components/charts/ZonasClaveChart";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +21,8 @@ import { fmt, fmtDateTime } from "@/lib/format";
 
 import type { ChartData } from "./useChartData";
 import { lastChange, SCOPES, type Scope } from "./zonas";
+
+const wholePct = (value: number | null) => fmt(value, 0);
 
 /** How far the trend leans, with the indicators behind it. */
 export function TrendCard({ ticker, analysis }: Readonly<{ ticker: string; analysis: ZcAnalysis }>) {
@@ -46,21 +49,21 @@ export function TrendCard({ ticker, analysis }: Readonly<{ ticker: string; analy
           <div className="flex items-center gap-2">
             <TrendingUp className="h-5 w-5 text-emerald-600" />
             <span className="text-2xl font-bold text-emerald-600">
-              {fmt(analysis.trend_bias_bullish_pct, 0)}%
+              <AnimatedNumber value={analysis.trend_bias_bullish_pct} format={wholePct} />%
             </span>
             <span className="text-sm text-muted-foreground">alcista</span>
           </div>
           <div className="flex items-center gap-2">
             <TrendingDown className="h-5 w-5 text-red-600" />
             <span className="text-2xl font-bold text-red-600">
-              {fmt(analysis.trend_bias_bearish_pct, 0)}%
+              <AnimatedNumber value={analysis.trend_bias_bearish_pct} format={wholePct} />%
             </span>
             <span className="text-sm text-muted-foreground">bajista</span>
           </div>
         </div>
         <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all"
+            className="h-full rounded-full bg-emerald-500 transition-[width] duration-(--fv-dur-slow) ease-(--fv-ease) motion-reduce:transition-none"
             style={{ width: `${analysis.trend_bias_bullish_pct ?? 50}%` }}
           />
         </div>
@@ -140,9 +143,13 @@ export function ChartCard({
       </CardHeader>
       <CardContent>
         {chart.state === "loading" && <Skeleton className="h-[360px] w-full" />}
-        {chart.state === "ready" && <ZonasClaveChart data={chart.bars} zones={analysis.zones} />}
+        {chart.state === "ready" && (
+          <div className="fv-fade">
+            <ZonasClaveChart data={chart.bars} zones={analysis.zones} />
+          </div>
+        )}
         {chart.state === "empty" && (
-          <div className="flex h-[360px] flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+          <div className="fv-fade flex h-[360px] flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
             No hay precios disponibles para este periodo.
             <Button variant="outline" size="sm" onClick={onRetry}>
               Reintentar
@@ -168,7 +175,7 @@ function StrengthBar({ zone, className }: Readonly<{ zone: ZcZone; className: st
     <>
       <div className={`h-1.5 overflow-hidden rounded-full bg-muted ${className}`}>
         <div
-          className={`h-full rounded-full ${zone.zone_type === "support" ? "bg-emerald-500" : "bg-red-500"}`}
+          className={`h-full rounded-full transition-[width] duration-(--fv-dur-slow) ease-(--fv-ease) motion-reduce:transition-none ${zone.zone_type === "support" ? "bg-emerald-500" : "bg-red-500"}`}
           style={{ width: `${zone.strength * 100}%` }}
         />
       </div>

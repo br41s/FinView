@@ -4,7 +4,6 @@ import { Fragment } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronDown,
   ChevronRight,
   EyeOff,
   Pause,
@@ -18,12 +17,14 @@ import type { WatchlistRow } from "@/lib/optionsWatchlistRows";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { LoadingDots } from "@/components/loading-dots";
+import { Collapse, CollapseRow } from "@/components/motion/Collapse";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TabsContent } from "@/components/ui/tabs";
 import { OpcionesTab } from "@/components/instrument/OpcionesTab";
 
 import { MEFF_TICKERS } from "./meffTickers";
+import { Arriving } from "./Arriving";
 import type { Alert, Position, Snapshot, WatchlistItem } from "./types";
 
 /**
@@ -89,6 +90,30 @@ function ivHvLabel(s?: Snapshot): { label: string; variant: "destructive" | "sec
   if (diff > 5) return { label: "IV cara", variant: "destructive" };
   if (diff < -5) return { label: "IV barata", variant: "secondary" };
   return { label: "IV normal", variant: "outline" };
+}
+
+const CHEVRON =
+  "h-4 w-4 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none";
+
+/** The card that is coming: its heading, the add box and a few rows. */
+function WatchlistSkeleton() {
+  return (
+    <Card aria-busy="true" aria-label="Cargando watchlist">
+      <CardHeader>
+        <Skeleton className="h-5 w-36" />
+        <Skeleton className="h-4 w-full max-w-md" />
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Skeleton className="h-9 w-full max-w-xs" />
+        <Skeleton className="h-24 w-full rounded-lg" />
+        <div className="space-y-3">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-9 w-full" />
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
 }
 
 export function WatchlistTab({
@@ -172,11 +197,8 @@ export function WatchlistTab({
 
   return (
     <TabsContent value="watchlist" className="space-y-4">
-      {loading ? (
-        <div className="flex min-h-[30vh] items-center justify-center">
-          <LoadingDots text="Cargando watchlist" />
-        </div>
-      ) : error ? (
+      <Arriving loading={loading} skeleton={<WatchlistSkeleton />}>
+      {error ? (
         <Card>
           <CardContent className="py-10 text-center space-y-3">
             <AlertCircle className="mx-auto h-8 w-8 text-destructive" />
@@ -279,11 +301,9 @@ export function WatchlistTab({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">
-                            {isExpanded ? (
-                              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-                            ) : (
-                              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                            )}
+                            <ChevronRight
+                              className={`${CHEVRON} shrink-0 ${isExpanded ? "rotate-90" : ""}`}
+                            />
                             <span className="font-medium">{w.ticker}</span>
                             {held && (
                               <Badge variant="outline" className="px-1 py-0 text-[10px]">
@@ -367,7 +387,7 @@ export function WatchlistTab({
                           </span>
                         </div>
                       </div>
-                      {isExpanded && (
+                      <Collapse open={isExpanded}>
                         <div className="space-y-3 border-t bg-muted/30 p-3 pl-9 text-sm">
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                             <span>{w.name || "—"}</span>
@@ -402,7 +422,7 @@ export function WatchlistTab({
                           )}
                           <OpcionesTab symbol={w.ticker} />
                         </div>
-                      )}
+                      </Collapse>
                     </div>
                   );
                 })
@@ -445,11 +465,7 @@ export function WatchlistTab({
                           }
                         >
                           <TableCell className="w-8 pr-0">
-                            {isExpanded ? (
-                              <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                            ) : (
-                              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                            )}
+                            <ChevronRight className={`${CHEVRON} ${isExpanded ? "rotate-90" : ""}`} />
                           </TableCell>
                           <TableCell className="font-medium">
                             <span className="flex items-center gap-2">
@@ -499,30 +515,26 @@ export function WatchlistTab({
                             {renderRemoveButton(w, held)}
                           </TableCell>
                         </TableRow>
-                        {isExpanded && (
-                          <TableRow>
-                            <TableCell colSpan={8} className="bg-muted/30 p-4">
-                              <div className="space-y-3">
-                                {lots.length > 0 && (
-                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                                    {lots.map((p) => (
-                                      <span key={`${p.isin}-${p.broker}`}>
-                                        {p.broker} · {fmt(p.quantity, 2)} uds
-                                        {p.avg_cost_eur != null && (
-                                          <span className="fv-sensitive">
-                                            {" "}
-                                            · coste medio {fmt(p.avg_cost_eur, 2)} €
-                                          </span>
-                                        )}
+                        <CollapseRow open={isExpanded} colSpan={8}>
+                          <div className="space-y-3 bg-muted/30 p-4">
+                            {lots.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                                {lots.map((p) => (
+                                  <span key={`${p.isin}-${p.broker}`}>
+                                    {p.broker} · {fmt(p.quantity, 2)} uds
+                                    {p.avg_cost_eur != null && (
+                                      <span className="fv-sensitive">
+                                        {" "}
+                                        · coste medio {fmt(p.avg_cost_eur, 2)} €
                                       </span>
-                                    ))}
-                                  </div>
-                                )}
-                                <OpcionesTab symbol={w.ticker} />
+                                    )}
+                                  </span>
+                                ))}
                               </div>
-                            </TableCell>
-                          </TableRow>
-                        )}
+                            )}
+                            <OpcionesTab symbol={w.ticker} />
+                          </div>
+                        </CollapseRow>
                       </Fragment>
                     );
                   })
@@ -532,6 +544,7 @@ export function WatchlistTab({
           </CardContent>
         </Card>
       )}
+      </Arriving>
       {noOptPositions.length > 0 && (
         <p className="px-1 text-sm text-muted-foreground">
           Los siguientes tickers de tu cartera no aparecen porque no tienen

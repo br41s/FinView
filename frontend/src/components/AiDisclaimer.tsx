@@ -16,7 +16,7 @@ export function AiDisclaimer({ className = "" }: { className?: string }) {
   return (
     <p className={`text-xs text-muted-foreground/80 ${className}`}>
       {NOT_ADVICE.signals}{" "}
-      <Link href="/legal/condiciones" className="underline underline-offset-2">
+      <Link href="/legal/condiciones" className="underline underline-offset-2 transition-colors hover:text-foreground">
         Más información
       </Link>
     </p>

@@ -320,7 +320,7 @@ export function GardenGame() {
         )}
 
         {over && (
-          <div className={styles.over} role="status">
+          <div className={`${styles.over} fv-fade`} role="status">
             <p className={styles.overTitle}>{verdict(score)}</p>
             <p className={styles.overScore}>
               Reinvertiste <strong>{score}</strong> {score === 1 ? 'dividendo' : 'dividendos'}.

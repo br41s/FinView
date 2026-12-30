@@ -7,6 +7,8 @@ import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Collapse } from "@/components/motion/Collapse";
+import { SharedElement } from "@/components/motion/PageTransition";
 import { api } from "@/lib/api";
 import styles from "./register.module.css";
 
@@ -28,6 +30,9 @@ export default function RegisterPage() {
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // The message stays readable while its row closes.
+  const [shownError, setShownError] = useState("");
+  if (error && error !== shownError) setShownError(error);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -62,78 +67,84 @@ export default function RegisterPage() {
     <div className={styles.page}>
       <div className={styles.container}>
 
-        <div className={styles.brand}>
-          <div className={styles.logoWrap}>
-            <LogoMark />
+        <SharedElement name="fv-auth-brand">
+          <div className={styles.brand}>
+            <div className={styles.logoWrap}>
+              <LogoMark />
+            </div>
+            <h1 className={styles.title}>finview</h1>
+            <p className={styles.subtitle}>Crea tu cuenta gratis</p>
           </div>
-          <h1 className={styles.title}>finview</h1>
-          <p className={styles.subtitle}>Crea tu cuenta gratis</p>
-        </div>
+        </SharedElement>
 
-        <div className={styles.card}>
-          <form onSubmit={handleSubmit} className={styles.form}>
-            <div className={styles.field}>
-              <Label htmlFor="name">Nombre</Label>
-              <Input
-                id="name"
-                type="text"
-                placeholder="Tu nombre"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoComplete="name"
-              />
-            </div>
-            <div className={styles.field}>
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="tu@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-              />
-            </div>
-            <div className={styles.field}>
-              <Label htmlFor="password">Contraseña</Label>
-              <Input
-                id="password"
-                type="password"
-                placeholder="Mínimo 8 caracteres"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                minLength={8}
-                autoComplete="new-password"
-              />
-            </div>
-            <label className={styles.consent}>
-              <input
-                type="checkbox"
-                checked={acceptTerms}
-                onChange={(e) => setAcceptTerms(e.target.checked)}
-                required
-              />
-              <span>
-                Soy mayor de 18 años, entiendo que FinView muestra datos y no presta
-                asesoramiento financiero, y acepto las{" "}
-                <Link href="/legal/condiciones" target="_blank" className={styles.footerLink}>
-                  Condiciones de uso
-                </Link>{" "}
-                y la{" "}
-                <Link href="/legal/privacidad" target="_blank" className={styles.footerLink}>
-                  Política de privacidad
-                </Link>
-                .
-              </span>
-            </label>
-            {error && <p className={styles.error}>{error}</p>}
-            <Button type="submit" className="w-full" disabled={loading || !acceptTerms}>
-              {loading ? "Creando cuenta..." : "Crear cuenta"}
-            </Button>
-          </form>
-        </div>
+        <SharedElement name="fv-auth-card">
+          <div className={styles.card}>
+            <form onSubmit={handleSubmit} className={styles.form}>
+              <div className={styles.field}>
+                <Label htmlFor="name">Nombre</Label>
+                <Input
+                  id="name"
+                  type="text"
+                  placeholder="Tu nombre"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  autoComplete="name"
+                />
+              </div>
+              <div className={styles.field}>
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="tu@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                />
+              </div>
+              <div className={styles.field}>
+                <Label htmlFor="password">Contraseña</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  placeholder="Mínimo 8 caracteres"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                />
+              </div>
+              <label className={styles.consent}>
+                <input
+                  type="checkbox"
+                  checked={acceptTerms}
+                  onChange={(e) => setAcceptTerms(e.target.checked)}
+                  required
+                />
+                <span>
+                  Soy mayor de 18 años, entiendo que FinView muestra datos y no presta
+                  asesoramiento financiero, y acepto las{" "}
+                  <Link href="/legal/condiciones" target="_blank" className={styles.footerLink}>
+                    Condiciones de uso
+                  </Link>{" "}
+                  y la{" "}
+                  <Link href="/legal/privacidad" target="_blank" className={styles.footerLink}>
+                    Política de privacidad
+                  </Link>
+                  .
+                </span>
+              </label>
+              <Collapse open={!!error}>
+                <p className={styles.error} role="alert">{shownError}</p>
+              </Collapse>
+              <Button type="submit" className="w-full" disabled={loading || !acceptTerms}>
+                {loading ? "Creando cuenta..." : "Crear cuenta"}
+              </Button>
+            </form>
+          </div>
+        </SharedElement>
 
         <p className={styles.footer}>
           ¿Ya tienes cuenta?{" "}

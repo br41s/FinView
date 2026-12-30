@@ -140,7 +140,9 @@ function loadSecondary(
 /** The dashboard's year selection and everything it loads for that year. */
 export function useDashboardData() {
   const [year, setYear] = useState<number | null>(null);
-  const [core, setCore] = useState<CoreData | null>(null);
+  // Stamped with the year it was loaded for: while another year loads, the page
+  // keeps this on screen and must label it with its own year, not the selected one.
+  const [core, setCore] = useState<{ year: number | null; data: CoreData } | null>(null);
   const [secondary, setSecondary] = useState<SecondaryData>(NO_SECONDARY);
   const [loading, setLoading] = useState(true);
   const [secondaryLoading, setSecondaryLoading] = useState(true);
@@ -165,7 +167,7 @@ export function useDashboardData() {
 
     loadCore(target)
       .then((data) => {
-        if (isCurrent()) setCore(data);
+        if (isCurrent()) setCore({ year: target, data });
       })
       .catch((e) => {
         console.error("Error loading data:", e);
@@ -215,5 +217,15 @@ export function useDashboardData() {
     void api.portfolio.warmPrices();
   }, []);
 
-  return { year, selectYear, reload, core, secondary, loading, secondaryLoading, error };
+  return {
+    year,
+    selectYear,
+    reload,
+    core: core?.data ?? null,
+    coreYear: core?.year ?? null,
+    secondary,
+    loading,
+    secondaryLoading,
+    error,
+  };
 }

@@ -23,6 +23,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ErrorState";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
+import { useFlipRows } from "@/components/motion/useFlipRows";
 
 const RANGES: { value: WatchRange; label: string }[] = [
   { value: "1D", label: "1D" },
@@ -271,6 +273,14 @@ export function Watchlist() {
   const quoteByTicker = new Map(
     quotes.map((q) => [q.ticker.toUpperCase(), q]),
   );
+  const rows = sortWatchRows(
+    items ?? [],
+    (it) => quoteByTicker.get(it.ticker.toUpperCase())?.change_pct ?? null,
+    sort,
+  );
+  // By the rows themselves: they slide on a sort, when a refresh reorders them
+  // and when one is removed.
+  const listRef = useFlipRows<HTMLUListElement>(rows.map((it) => it.id).join(","));
 
   return (
     <Card className="mx-auto max-w-3xl">
@@ -330,12 +340,12 @@ export function Watchlist() {
                 aria-label="Añadir a la watchlist"
               />
               {!pending && input.trim().length >= 2 && matches.length > 0 && (
-                <ul className="absolute left-0 right-0 z-20 mt-1 max-h-72 overflow-auto rounded-md border bg-popover p-1 shadow-md">
+                <ul className="fv-fade absolute left-0 right-0 z-20 mt-1 max-h-72 overflow-auto rounded-md border bg-popover p-1 shadow-md">
                   {matches.slice(0, 8).map((r) => (
                     <li key={r.ticker}>
                       <button
                         type="button"
-                        className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted disabled:opacity-50"
+                        className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted disabled:opacity-50"
                         disabled={pending}
                         onClick={() => void addSingle(r.ticker, r.name)}
                       >
@@ -362,11 +372,11 @@ export function Watchlist() {
             </Button>
           </div>
           {error && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="fv-fade text-sm text-destructive">
               {error}
             </p>
           )}
-          {notice && <p className="text-sm text-muted-foreground">{notice}</p>}
+          {notice && <p className="fv-fade text-sm text-muted-foreground">{notice}</p>}
         </div>
 
         {/* Rows */}
@@ -387,24 +397,17 @@ export function Watchlist() {
             ))}
           </div>
         ) : items.length === 0 ? (
-          <p className="py-10 text-center text-sm text-muted-foreground">
+          <p className="fv-fade py-10 text-center text-sm text-muted-foreground">
             Tu watchlist está vacía. Añade un valor con el buscador de arriba.
           </p>
         ) : (
-          <ul className="divide-y">
-            {sortWatchRows(
-              items,
-              (it) => quoteByTicker.get(it.ticker.toUpperCase())?.change_pct ?? null,
-              sort,
-            ).map((item) => {
+          <ul ref={listRef} className="fv-enter divide-y">
+            {rows.map((item) => {
               const q = quoteByTicker.get(item.ticker.toUpperCase());
               const displayName = item.name || q?.name || item.ticker;
               const avatarBase = item.name.trim() || item.ticker;
               const initials = avatarBase.slice(0, 2).toUpperCase();
-              const price =
-                q && q.price != null
-                  ? formatCurrency(q.price, q.currency || "USD")
-                  : "—";
+              const currency = q?.currency || "USD";
               const change = q?.change_pct ?? null;
               const priceDate = laggingDate(q, quotes);
               const sparkColor =
@@ -416,6 +419,7 @@ export function Watchlist() {
               return (
                 <li
                   key={item.id}
+                  data-flip-key={item.id}
                   className="group flex items-center gap-1"
                 >
                   <Link
@@ -435,7 +439,7 @@ export function Watchlist() {
                       </p>
                     </div>
                     <svg
-                      className={`hidden shrink-0 sm:block ${sparkColor}`}
+                      className={`hidden shrink-0 transition-colors sm:block ${sparkColor}`}
                       width={96}
                       height={32}
                       viewBox="0 0 96 32"
@@ -449,16 +453,25 @@ export function Watchlist() {
                       />
                     </svg>
                     <div className="shrink-0 text-right tabular-nums">
-                      <p className="text-sm">{price}</p>
+                      <p className="text-sm">
+                        <AnimatedNumber
+                          value={q?.price ?? null}
+                          format={(v) => (v === null ? "—" : formatCurrency(v, currency))}
+                          flash
+                        />
+                      </p>
                       <p className={`text-xs ${changeClass(change)}`}>
-                        {change === null ? "—" : formatChange(change)}
+                        <AnimatedNumber
+                          value={change}
+                          format={(v) => (v === null ? "—" : formatChange(v))}
+                        />
                       </p>
                     </div>
                   </Link>
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    className="opacity-100 focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                    className="opacity-100 transition-opacity focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                     aria-label={`Quitar ${item.ticker} de la watchlist`}
                     onClick={() => void removeItem(item.id)}
                   >

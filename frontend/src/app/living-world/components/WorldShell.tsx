@@ -3,6 +3,7 @@
 import { ChevronLeft, Footprints, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { usePresence } from "@/components/motion/usePresence";
 import { NOT_ADVICE } from "@/lib/legal";
 import type { Quality } from "../engine/quality";
 import { useNow, usePrefersReducedMotion } from "../hooks/useClock";
@@ -238,6 +239,8 @@ export default function WorldShell({ assets, realEvents, demo, meta, onRefresh, 
     }
   };
 
+  const building = usePresence(!ready, 300);
+
   if (!webgl || failed) {
     return (
       <div className={s.root}>
@@ -257,8 +260,8 @@ export default function WorldShell({ assets, realEvents, demo, meta, onRefresh, 
   return (
     <div className={s.root}>
       <div ref={host} className={s.host} />
-      {!ready && (
-        <div className={s.center} aria-live="polite">
+      {building && (
+        <div className={`${s.center} ${ready ? s.centerLeaving : ""}`} aria-live="polite" inert={ready}>
           <div className={s.card}>Construyendo el pueblo…</div>
         </div>
       )}

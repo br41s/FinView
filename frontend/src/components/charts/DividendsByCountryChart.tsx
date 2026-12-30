@@ -59,6 +59,7 @@ export function DividendsByCountryChart({ data, activeCountry, onCountryClick }:
                 opacity={activeCountry == null || activeCountry === entry.name ? 1 : 0.3}
                 stroke={activeCountry === entry.name ? "var(--foreground)" : "none"}
                 strokeWidth={activeCountry === entry.name ? 2 : 0}
+                style={{ transition: "opacity 200ms ease" }}
               />
             ))}
           </Pie>

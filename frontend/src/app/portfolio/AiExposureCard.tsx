@@ -6,6 +6,8 @@ import { Bar, BarChart, LabelList, ResponsiveContainer, XAxis, YAxis } from "rec
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingDots } from "@/components/loading-dots";
 import { ErrorState } from "@/components/ErrorState";
+import { Skeleton } from "@/components/ui/skeleton";
+import { prefersReducedMotion } from "@/lib/motion";
 import { api } from "@/lib/api";
 import {
   type AiExposure,
@@ -18,6 +20,7 @@ import {
 } from "@/lib/aiExposure";
 import { sourceName } from "@/lib/exposure";
 
+import { BarsSkeleton } from "./ExposureCharts";
 import { useAnnualReports } from "./useExposure";
 
 const ROW_HEIGHT = 34;
@@ -47,7 +50,9 @@ function ThemeChart({ exposure }: { exposure: AiExposure }) {
             axisLine={false}
             tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
           />
-          <Bar dataKey="pct" radius={[0, 4, 4, 0]} isAnimationActive={false} fill="var(--chart-1)">
+          <Bar dataKey="pct" radius={[0, 4, 4, 0]} isAnimationActive={!prefersReducedMotion()}
+            animationDuration={400}
+            animationEasing="ease-out" fill="var(--chart-1)">
             <LabelList
               dataKey="pct"
               content={({ x, y, width, height, value }) => (
@@ -235,7 +240,7 @@ export function AiExposureCard({ ready }: { ready: boolean }) {
   if (error) return <ErrorState message={error} onRetry={retry} />;
 
   return (
-    <Card>
+    <Card className="fv-enter">
       <CardHeader>
         <CardTitle>Exposición a la IA</CardTitle>
         <CardDescription>
@@ -249,9 +254,15 @@ export function AiExposureCard({ ready }: { ready: boolean }) {
       </CardHeader>
       <CardContent className="space-y-6">
         {!view ? (
-          <LoadingDots text="Cargando exposición a la IA" />
+          <div role="status" aria-label="Cargando exposición a la IA" className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <Skeleton className="h-12" />
+              <Skeleton className="h-12" />
+            </div>
+            <BarsSkeleton />
+          </div>
         ) : (
-          <>
+          <div className="fv-fade space-y-6">
             {(reading || stalled) && (
               <div className="text-xs text-muted-foreground">
                 {reading && <LoadingDots text="Leyendo informes anuales" />}
@@ -285,7 +296,7 @@ export function AiExposureCard({ ready }: { ready: boolean }) {
                 ))}
               </ul>
             </section>
-          </>
+          </div>
         )}
       </CardContent>
     </Card>

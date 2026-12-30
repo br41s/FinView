@@ -43,7 +43,7 @@ export function TickerList(props: Readonly<TickerListProps>) {
       <button
         type="button"
         aria-expanded={open}
-        className="lg:hidden w-full flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-sm font-medium shadow-sm ring-1 ring-foreground/10"
+        className="lg:hidden w-full flex items-center justify-between rounded-xl border bg-card px-4 py-3 text-sm font-medium shadow-sm ring-1 ring-foreground/10 transition-colors active:bg-muted"
         onClick={() => setOpen((p) => !p)}
       >
         <span>{selected ? tickerLabel(selected) : "Seleccionar valor"}</span>
@@ -52,7 +52,7 @@ export function TickerList(props: Readonly<TickerListProps>) {
         />
       </button>
 
-      <Card className={`h-fit overflow-visible ${open ? "" : "hidden"} lg:flex`}>
+      <Card className={`fv-enter h-fit overflow-visible ${open ? "" : "hidden"} lg:flex`}>
         <CardContent className="p-2 pt-3">
           <TickerSearch
             watchlist={watchlist}
@@ -180,13 +180,13 @@ function TickerSearch({
         </Button>
       </form>
       {matches.length > 0 && (
-        <div className="absolute left-1 right-1 top-full z-10 mt-1 overflow-hidden rounded-md border bg-popover shadow-md">
+        <div className="fv-fade absolute left-1 right-1 top-full z-10 mt-1 overflow-hidden rounded-md border bg-popover shadow-md">
           {matches.map((m) => (
             <button
               key={m.ticker}
               type="button"
               onClick={() => submit(m.ticker, m.name)}
-              className="flex w-full flex-col items-start px-3 py-1.5 text-left hover:bg-muted"
+              className="flex w-full flex-col items-start px-3 py-1.5 text-left transition-colors hover:bg-muted"
             >
               <span className="text-sm font-medium">{m.ticker}</span>
               <span className="w-full truncate text-xs text-muted-foreground">{m.name}</span>

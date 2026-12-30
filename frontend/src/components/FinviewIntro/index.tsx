@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 import { HorizonArt } from './HorizonArt';
 import { PublicNav } from '@/components/PublicNav';
@@ -50,9 +51,9 @@ export function FinviewIntro() {
           <a href="/dashboard" className={styles.ctaPrimary}>
             Ir a tu panel →
           </a>
-          <a href="/features" className={styles.ctaSecondary}>
+          <Link href="/features" className={styles.ctaSecondary}>
             Ver cómo funciona
-          </a>
+          </Link>
         </div>
       </main>
 

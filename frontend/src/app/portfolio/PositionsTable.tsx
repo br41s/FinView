@@ -2,6 +2,10 @@
 
 import { Fragment } from "react";
 
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
+import { CollapseRow } from "@/components/motion/Collapse";
+import { useFlipRows } from "@/components/motion/useFlipRows";
+import { usePresence } from "@/components/motion/usePresence";
 import { SortHeader } from "@/components/SortHeader";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -19,6 +23,8 @@ import {
   ExpandButton,
   GeoBadge,
   plClassOf,
+  PlAmount,
+  PlPercent,
   PricedValue,
   tickerOf,
   ZonasButton,
@@ -55,6 +61,11 @@ export function PositionsTable({
   chartScope,
   setChartScope,
 }: PositionsListProps) {
+  const bodyRef = useFlipRows<HTMLTableSectionElement>(sort ? `${sort.key}:${sort.dir}` : "");
+  // A detail changes height without this list rendering, so the places remembered for
+  // the slide go stale: while one is open (or closing) the rows carry no key and a sort
+  // reorders at once. Its leaving renders the list again, with fresh places.
+  const slides = !usePresence(expandedIsin !== null);
   return (
     <Table className="hidden sm:table">
       <TableHeader>
@@ -76,15 +87,18 @@ export function PositionsTable({
           <TableHead className="w-10" />
         </TableRow>
       </TableHeader>
-      <TableBody>
+      <TableBody ref={bodyRef}>
         {positions.map((p) => {
           const key = `${p.isin}-${p.broker}`;
           const isExpanded = expandedIsin === p.isin;
           const plClass = plClassOf(p);
-          const plSign = p.unrealized_pl_eur != null && p.unrealized_pl_eur >= 0 ? "+" : "";
           return (
             <Fragment key={key}>
-              <TableRow className="cursor-pointer hover:bg-muted/50" onClick={() => onExpand(p.isin)}>
+              <TableRow
+                data-flip-key={slides ? key : undefined}
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => onExpand(p.isin)}
+              >
                 <TableCell className="w-8 pr-0">
                   <ExpandButton
                     name={p.name}
@@ -118,31 +132,37 @@ export function PositionsTable({
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   <PricedValue state={priceState} value={p.current_price_eur}>
-                    {fmt(p.current_price_eur, 2)} €
+                    <AnimatedNumber
+                      value={p.current_price_eur}
+                      flash
+                      format={(v) => `${fmt(v, 2)} €`}
+                    />
                   </PricedValue>
                 </TableCell>
                 <TableCell className="text-right tabular-nums font-medium fv-sensitive">
                   <PricedValue state={priceState} value={p.market_value_eur}>
-                    {fmt(p.market_value_eur)} €
+                    <AnimatedNumber
+                      value={p.market_value_eur}
+                      flash
+                      format={(v) => `${fmt(v)} €`}
+                    />
                   </PricedValue>
                 </TableCell>
                 <TableCell
                   className={`text-right tabular-nums ${p.unrealized_pl_eur != null ? plClass : ""}`}
                 >
                   <PricedValue state={priceState} value={p.unrealized_pl_eur}>
-                    <div className="fv-sensitive">
-                      {plSign}
-                      {fmt(p.unrealized_pl_eur)} €
-                    </div>
-                    <div className="text-xs">
-                      {plSign}
-                      {fmt(p.unrealized_pl_pct)}%
-                    </div>
+                    <span className="block fv-sensitive">
+                      <PlAmount value={p.unrealized_pl_eur ?? 0} />
+                    </span>
+                    <span className="block text-xs">
+                      <PlPercent value={p.unrealized_pl_pct} />
+                    </span>
                   </PricedValue>
                 </TableCell>
                 <TableCell className="text-right tabular-nums text-muted-foreground">
                   <PricedValue state={priceState} value={p.weight_pct}>
-                    {fmt(p.weight_pct, 1)}%
+                    <AnimatedNumber value={p.weight_pct} format={(v) => `${fmt(v, 1)}%`} />
                   </PricedValue>
                 </TableCell>
                 <TableCell className="text-center">
@@ -155,21 +175,17 @@ export function PositionsTable({
                 </TableCell>
               </TableRow>
 
-              {isExpanded && (
-                <TableRow>
-                  <TableCell colSpan={9} className="bg-muted/30 p-4">
-                    <PositionDetailPanel
-                      p={p}
-                      detail={details.get(p.isin)}
-                      isLoadingThis={loadingDetail === p.isin}
-                      plClass={plClass}
-                      ohlcByIsin={ohlcByIsin}
-                      chartScope={chartScope}
-                      setChartScope={setChartScope}
-                    />
-                  </TableCell>
-                </TableRow>
-              )}
+              <CollapseRow open={isExpanded} colSpan={9} className="bg-muted/30 p-4">
+                <PositionDetailPanel
+                  p={p}
+                  detail={details.get(p.isin)}
+                  isLoadingThis={loadingDetail === p.isin}
+                  plClass={plClass}
+                  ohlcByIsin={ohlcByIsin}
+                  chartScope={chartScope}
+                  setChartScope={setChartScope}
+                />
+              </CollapseRow>
             </Fragment>
           );
         })}
