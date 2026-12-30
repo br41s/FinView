@@ -6,11 +6,13 @@ import { prefersReducedMotion, retarget, tweenValue, type Tween } from "@/lib/mo
 import { cn } from "@/lib/utils";
 
 const DURATION_MS = 600;
+/** The length of fv-tick in globals.css. */
+const TICK_MS = 1200;
 
 /**
  * A figure that counts from its old value to its new one when it changes (a price
- * refresh, another year). The first value shows as it is, and so does any change from
- * or to null. `flash` tints it green or red for a moment, for prices.
+ * refresh, another year). The first value shows as it is, and so does a change from or
+ * to null or across zero (lib/motion.ts). `flash` tints it green or red for a moment, for prices.
  */
 export function AnimatedNumber({
   value,
@@ -48,6 +50,18 @@ export function AnimatedNumber({
       clearTimeout(timer);
     };
   }, [moving, from, to]);
+
+  // Once the tint has played, forget where the figure came from: a sort moves the row in
+  // the DOM, which restarts any animation still attached to it.
+  const ticking = flash && !moving && from !== to;
+  useEffect(() => {
+    if (!ticking) return;
+    const timer = setTimeout(
+      () => setTween((t) => (t.progress < 1 ? t : { from: t.to, to: t.to, progress: 1 })),
+      TICK_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [ticking, from, to]);
 
   const direction = from !== null && to !== null && from !== to ? (to > from ? "up" : "down") : null;
   return (

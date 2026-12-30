@@ -17,11 +17,14 @@ export function tweenValue({ from, to, progress }: Tween): number | null {
 
 /**
  * Starts from whatever is on screen. An unknown figure (null) is never animated
- * from or to: totals are fail-closed, and counting up from zero would show one.
+ * from or to: totals are fail-closed, and counting up from zero would show one. Nor
+ * is a gain that turns into a loss (or back): its colour is already the new one, and
+ * the figures on the way would wear it with the old sign.
  */
 export function retarget(current: Tween, to: number | null): Tween {
   const from = tweenValue(current);
-  const animate = from !== null && to !== null && Number.isFinite(from) && Number.isFinite(to);
+  const animate = from !== null && to !== null && Number.isFinite(from) && Number.isFinite(to) &&
+    from >= 0 === to >= 0;
   return { from, to, progress: animate ? 0 : 1 };
 }
 

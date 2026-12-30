@@ -32,8 +32,15 @@ import { usePortfolioData } from "./usePortfolioData";
 import { usePositionDetails } from "./usePositionDetails";
 
 // recharts only draws below the positions: its own download, after them.
-const ExposureCharts = dynamic(() => import("./ExposureCharts").then((m) => m.ExposureCharts));
-const AiExposureCard = dynamic(() => import("./AiExposureCard").then((m) => m.AiExposureCard));
+// `loading` is not optional: without it the download suspends the page's own boundary, and
+// the whole page, header included, vanished for a moment on the first visit.
+const CardLoading = () => <Skeleton className="h-80 rounded-xl" />;
+const ExposureCharts = dynamic(() => import("./ExposureCharts").then((m) => m.ExposureCharts), {
+  loading: CardLoading,
+});
+const AiExposureCard = dynamic(() => import("./AiExposureCard").then((m) => m.AiExposureCard), {
+  loading: CardLoading,
+});
 
 function PortfolioContent() {
   const router = useRouter();

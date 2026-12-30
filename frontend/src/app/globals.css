@@ -391,6 +391,11 @@
   animation: fv-shrink var(--fv-dur-collapse) var(--fv-ease) forwards;
 }
 
+.fv-collapse[data-settled] {
+  animation: none;
+  overflow: visible;
+}
+
 .fv-skeleton {
   background-image: linear-gradient(
     100deg,

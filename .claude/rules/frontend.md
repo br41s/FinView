@@ -38,8 +38,10 @@ One vocabulary, in `globals.css` («Motion») and `components/motion/`; no anima
   (a clickable card only), `Collapse` / `CollapseRow` (expanding rows; closed content is unmounted),
   `useFlipRows` (rows slide on a sort), `AnimatedNumber` (a figure that changes).
 - **A figure is never invented on the way.** `AnimatedNumber` shows its first value as it is, never counts up
-  from zero, never animates from or to `null`, and ends on the exact number (`src/lib/motion.ts`, tested).
+  from zero, never animates from or to `null` or across zero (the colour would be the wrong side's), and ends on the exact number (`src/lib/motion.ts`, tested).
   Tax boxes and anything the user copies into a return do not use it.
+- **An animation left on an element replays when the element moves in the DOM**, which is what a sort does.
+  `AnimatedNumber` and `Collapse` drop theirs once played; do the same for anything inside a sortable row.
 - Nothing waits for an animation: 120-400 ms, no delay before content past 280 ms.
 - `prefers-reduced-motion` is handled in that block for all of the above. A new keyframe goes there too.
 
@@ -60,7 +62,8 @@ open tab on a phone. Everything that navigates is a `Link`, not a `router.push` 
 
 recharts, lightweight-charts and react-simple-maps never go in a page's first download. Import a
 price chart as `LazyPriceChart`; put recharts views and tabs that are not the default behind
-`next/dynamic`. `app/error.tsx` is in every page's first load, so it imports no UI kit.
+`next/dynamic`, always with `loading`: without it the page's own Suspense hides everything while it
+downloads. `app/error.tsx` is in every page's first load, so it imports no UI kit.
 
 ## Dashboard page layout
 

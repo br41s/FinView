@@ -35,9 +35,7 @@ export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryC
       ? "text-emerald-600"
       : "text-red-600";
   const PlIcon = plPositive ? ArrowUpRight : ArrowDownRight;
-  // The sign is read from the figure on screen. A gain that becomes a loss (or back) gets
-  // a new key and shows at once: it never counts through zero in the other side's colour.
-  const plKey = plPositive ? "gain" : "loss";
+  // The sign is read from the figure on screen.
   const signed = (v: number | null, unit: string) =>
     `${v !== null && v >= 0 ? "+" : ""}${fmt(v)}${unit}`;
 
@@ -95,7 +93,6 @@ export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryC
               <div className={`text-2xl font-bold fv-sensitive ${plColor}`}>
                 {plKnown ? (
                   <AnimatedNumber
-                    key={plKey}
                     value={summary.unrealized_pl}
                     flash
                     format={(v) => signed(v, " €")}
@@ -107,7 +104,6 @@ export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryC
               <p className={`text-xs ${plColor}`}>
                 {plKnown ? (
                   <AnimatedNumber
-                    key={plKey}
                     value={summary.unrealized_pl_pct}
                     format={(v) => signed(v, "%")}
                   />

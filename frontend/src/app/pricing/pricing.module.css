@@ -482,7 +482,7 @@
 /* Sections arrive as they are scrolled to. Pure CSS and opt-in: without
    support, without motion, in print or to a crawler, everything is just there. */
 @keyframes reveal {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0.3; transform: translateY(8px); }
 }
 
 @media screen and (prefers-reduced-motion: no-preference) {

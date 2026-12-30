@@ -50,13 +50,11 @@ const signOf = (v: number | null) => (v !== null && v >= 0 ? "+" : "");
 
 /**
  * A position's gain, counting to its new figure when prices refresh. The sign is read
- * from the number on screen, and a gain that turns into a loss (or back) is shown at
- * once, so a figure never moves through zero wearing the other side's colour.
+ * from the number on screen.
  */
 export function PlAmount({ value, flash = true }: Readonly<{ value: number; flash?: boolean }>) {
   return (
     <AnimatedNumber
-      key={value >= 0 ? "gain" : "loss"}
       value={value}
       flash={flash}
       format={(v) => `${signOf(v)}${fmt(v)} €`}
@@ -67,7 +65,6 @@ export function PlAmount({ value, flash = true }: Readonly<{ value: number; flas
 export function PlPercent({ value }: Readonly<{ value: number | null }>) {
   return (
     <AnimatedNumber
-      key={value !== null && value >= 0 ? "gain" : "loss"}
       value={value}
       format={(v) => `${signOf(v)}${fmt(v)}%`}
     />

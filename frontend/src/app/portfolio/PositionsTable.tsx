@@ -179,7 +179,8 @@ export function PositionsTable({
                 <PositionDetailPanel
                   p={p}
                   detail={details.get(p.isin)}
-                  isLoadingThis={loadingDetail === p.isin}
+                  // Closing before it loaded is not a failure.
+                  isLoadingThis={loadingDetail === p.isin || !isExpanded}
                   plClass={plClass}
                   ohlcByIsin={ohlcByIsin}
                   chartScope={chartScope}

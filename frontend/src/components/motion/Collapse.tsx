@@ -1,10 +1,33 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
 import { usePresence } from "./usePresence";
+
+function Panel({
+  open,
+  className,
+  children,
+}: Readonly<{ open: boolean; className?: string; children: ReactNode }>) {
+  // Once open it drops the animation, or moving the row (a sort) would replay it, and
+  // stops clipping, so a popover inside can overflow.
+  const [settled, setSettled] = useState(false);
+  return (
+    <div
+      className="fv-collapse"
+      data-open={open}
+      data-settled={(open && settled) || undefined}
+      inert={!open}
+      onAnimationEnd={(e) => {
+        if (e.target === e.currentTarget) setSettled(open);
+      }}
+    >
+      <div className={cn("min-h-0 min-w-0", className)}>{children}</div>
+    </div>
+  );
+}
 
 /** Opens and closes its content by height. Closed, nothing is mounted. */
 export function Collapse({
@@ -15,9 +38,7 @@ export function Collapse({
   const present = usePresence(open);
   if (!present) return null;
   return (
-    <div className="fv-collapse" data-open={open} inert={!open}>
-      <div className={cn("min-h-0 min-w-0", className)}>{children}</div>
-    </div>
+    <Panel open={open} className={className}>{children}</Panel>
   );
 }
 
@@ -33,9 +54,7 @@ export function CollapseRow({
   return (
     <tr className="border-b">
       <td colSpan={colSpan} className="p-0">
-        <div className="fv-collapse" data-open={open} inert={!open}>
-          <div className={cn("min-h-0 min-w-0", className)}>{children}</div>
-        </div>
+        <Panel open={open} className={className}>{children}</Panel>
       </td>
     </tr>
   );

@@ -26,6 +26,11 @@ describe("retarget", () => {
     expect(tweenValue(retarget(settled(120), null))).toBeNull();
   });
 
+  it("never counts through zero", () => {
+    expect(tweenValue(retarget(settled(800), -700))).toBe(-700);
+    expect(tweenValue(retarget(settled(-1), 0))).toBe(0);
+  });
+
   it("continues from what is on screen when the target changes midway", () => {
     const midway = { from: 100, to: 200, progress: 0.5 };
     expect(retarget(midway, 300).from).toBe(tweenValue(midway));

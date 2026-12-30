@@ -49,7 +49,6 @@ export function PublicNav() {
   const [open, setOpen] = useState(false);
 
   return (
-    <>
     <SharedElement name="fv-public-nav">
       <header className={styles.header}>
         <nav className={styles.nav}>
@@ -115,6 +114,5 @@ export function PublicNav() {
         </Collapse>
       </header>
     </SharedElement>
-    </>
   );
 }

@@ -81,8 +81,12 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
     chain: Chain | null;
   } | null>(null);
 
-  // `symbol` alone keeps the previous period's candles drawn while the next one loads.
-  const [loadedOhlc, setLoadedOhlc] = useState<{ symbol: string; bars: OhlcBar[] } | null>(null);
+  // `symbol` alone keeps the previous period's candles drawn, dimmed, while the next one loads.
+  const [loadedOhlc, setLoadedOhlc] = useState<{
+    symbol: string;
+    scope: ChartScope;
+    bars: OhlcBar[];
+  } | null>(null);
   const [scope, setScope] = useState<ChartScope>("1A");
 
   const expirations = loadedExpirations?.symbol === symbol ? loadedExpirations.expirations : null;
@@ -138,10 +142,10 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
     api.charts
       .priceHistory(symbol, period, interval)
       .then((b) => {
-        if (!cancelled) setLoadedOhlc({ symbol, bars: b });
+        if (!cancelled) setLoadedOhlc({ symbol, scope, bars: b });
       })
       .catch(() => {
-        if (!cancelled) setLoadedOhlc({ symbol, bars: [] });
+        if (!cancelled) setLoadedOhlc({ symbol, scope, bars: [] });
       });
     return () => {
       cancelled = true;
@@ -269,7 +273,11 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
               </button>
             ))}
           </div>
-          <LazyPriceChart data={ohlc} priceLines={priceLines} height={280} />
+          <div
+            className={`transition-opacity motion-reduce:transition-none ${loadedOhlc?.scope === scope ? "" : "opacity-50"}`}
+          >
+            <LazyPriceChart data={ohlc} priceLines={priceLines} height={280} />
+          </div>
         </div>
       )}
 
