@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { fmt } from "@/lib/format";
 import { getAccountValueDisplay } from "@/lib/portfolioValues";
@@ -6,9 +6,9 @@ import type { OhlcBar } from "@/lib/api";
 import {
   executionMarkers,
   alignMarkersToBars,
-  CHART_SCOPES,
   type ChartScope,
 } from "@/lib/chartMarkers";
+import { ChartScopes, NoPrices } from "@/components/charts/ChartScopes";
 import { LazyPriceChart } from "@/components/charts/LazyPriceChart";
 import { Collapse } from "@/components/motion/Collapse";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +30,7 @@ interface PositionDetailPanelProps {
   detail: PositionDetail | undefined;
   isLoadingThis: boolean;
   plClass: string;
-  /** OHLC cache keyed by `${isin}:${scope}`; a missing or empty entry hides the chart. */
+  /** OHLC cache keyed by `${isin}:${scope}`; missing while it loads, empty when there are none. */
   ohlcByIsin: Map<string, OhlcBar[]>;
   chartScope: ChartScope;
   setChartScope: (scope: ChartScope) => void;
@@ -117,8 +117,8 @@ function LoadedDetail({
   const chartKey = `${detail.isin}:${chartScope}`;
   const bars = ohlcByIsin.get(chartKey) ?? [];
   // Asked for and not answered yet: the chart's place is held, so the history below it
-  // does not jump when the bars land. An empty answer closes it.
-  const chartPending = !!detail.ticker && !ohlcByIsin.has(chartKey);
+  // does not jump when the bars land.
+  const chartPending = !ohlcByIsin.has(chartKey);
   return (
     <div className="space-y-4 pt-4">
       {/* Account breakdown */}
@@ -178,7 +178,8 @@ function LoadedDetail({
         </div>
       )}
 
-      <ChartSlot open={chartPending || (!!detail.ticker && bars.length > 0)}>
+      {detail.ticker && (
+      <div>
         <div className="mb-2 flex items-center justify-between">
           <h4 className="text-sm font-semibold">
             Precio y operaciones{" "}
@@ -186,24 +187,12 @@ function LoadedDetail({
               ▲ compra · ▼ venta · ● dividendo
             </span>
           </h4>
-          <div className="flex items-center gap-0.5">
-            {CHART_SCOPES.map((s) => (
-              <button
-                key={s}
-                onClick={() => setChartScope(s)}
-                className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                  chartScope === s
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
+          <ChartScopes value={chartScope} onChange={setChartScope} />
         </div>
         {chartPending ? (
           <Skeleton className="w-full" style={{ height: 360 }} />
+        ) : bars.length === 0 ? (
+          <NoPrices height={360} />
         ) : (
           <LazyPriceChart
             data={bars}
@@ -220,7 +209,8 @@ function LoadedDetail({
             height={360}
           />
         )}
-      </ChartSlot>
+      </div>
+      )}
 
       <div>
         <h4 className="mb-2 text-sm font-semibold">
@@ -263,17 +253,6 @@ function LoadedDetail({
           </Table>
         )}
       </div>
-    </div>
-  );
-}
-
-/** The chart's block. `space-y` must not leave a gap for it while it is closed. */
-function ChartSlot({ open, children }: Readonly<{ open: boolean; children: ReactNode }>) {
-  return (
-    <div className="mb-0">
-      <Collapse open={open} className="pb-4">
-        {children}
-      </Collapse>
     </div>
   );
 }

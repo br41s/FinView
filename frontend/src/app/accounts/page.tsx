@@ -290,7 +290,12 @@ function AccountsContent() {
                       </div>
                     </div>
                     <div className="flex shrink-0 gap-1">
-                      <Button variant="ghost" size="icon" onClick={() => startEdit(acct)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => startEdit(acct)}
+                        title="Editar cuenta"
+                      >
                         <Pencil className="h-4 w-4" />
                       </Button>
                       <Button
@@ -344,6 +349,7 @@ function AccountsContent() {
                             variant="ghost"
                             size="icon"
                             onClick={() => startEdit(acct)}
+                            title="Editar cuenta"
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>

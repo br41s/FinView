@@ -13,7 +13,7 @@ import type { PositionDetail } from "./types";
  * One row is expanded at a time; its detail is fetched once and cached by
  * ISIN. The OHLC series for the price chart is cached per `isin:scope`, so
  * switching scope or re-expanding does not refetch, and a failed fetch is
- * stored as `[]` (which hides the chart) rather than retried.
+ * stored as `[]` (the chart says so, its periods stay) rather than retried.
  */
 export interface PositionDetails {
   expandedIsin: string | null;
@@ -59,8 +59,8 @@ export function usePositionDetails(): PositionDetails {
   );
 
   // Fetch OHLC for the expanded position + selected scope. Cached per
-  // "isin:scope" so switching scope/re-expanding doesn't refetch. Best-effort
-  // → empty hides the chart.
+  // "isin:scope" so switching scope/re-expanding doesn't refetch. Best-effort:
+  // a failure reads as a period without prices.
   useEffect(() => {
     if (!expandedIsin) return;
     const detail = details.get(expandedIsin);

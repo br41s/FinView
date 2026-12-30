@@ -4,6 +4,22 @@ All notable changes to FinView are documented here.
 
 ## [Unreleased]
 
+### Correcciones de la web — 2026-12-30
+
+#### Changed
+- **Precios ya no enseña importes**: Pro y Unlimited aparecen como «Próximamente». La página llega
+  completa desde el servidor, sin el «Cargando...» inicial.
+- Los colores de ganancias, avisos y subida de archivos se leen también en el tema claro.
+
+#### Fixed
+- **Derivados pedía dos veces la cadena de opciones** al abrir una fila, una por diseño (móvil y
+  escritorio), y otra más por cada alerta del mismo ticker.
+- **El mapa de Ideas volvía al centro cada minuto** aunque lo hubieras movido, y la señal abierta no se actualizaba.
+- Un periodo sin precios ya no se lleva el gráfico con sus botones: lo dice y deja elegir otro.
+- **Mi declaración avisa si no puede cargar o guardar**, con «Reintentar»; antes se quedaba cargando.
+- Filas, cabeceras y años que solo respondían al ratón funcionan con el teclado, y los botones de
+  icono tienen nombre. Escape cierra el detalle de retenciones.
+
 ### Una web más fluida — 2026-12-30
 
 #### Changed

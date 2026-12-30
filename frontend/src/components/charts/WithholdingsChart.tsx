@@ -42,7 +42,7 @@ export function WithholdingsChart({ data }: Readonly<{ data: WithholdingsByCount
         {data.map((d) => (
           <div key={d.country} className="text-xs">
             <span className="text-muted-foreground">{d.country}: </span>
-            <span className="text-red-400 font-medium">{d.effective_rate}%</span>
+            <span className="text-(--fv-danger) font-medium">{d.effective_rate}%</span>
             <span className="text-muted-foreground/70 ml-1">({formatEur(d.withholding)})</span>
           </div>
         ))}

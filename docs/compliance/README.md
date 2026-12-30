@@ -20,8 +20,8 @@ El titular es **Biglobster LLC** (Nuevo México, EE. UU.; registro 3279115, Enti
 referencia legal de todas las apps y páginas de Biglobster LLC**: ante una duda de enfoque
 (titular, ley aplicable, RGPD desde fuera de la UE, transferencias, registro de versiones), se
 sigue lo publicado allí. El pie público y las páginas legales enlazan a biglobster.top. **FinView no se vende**: no
-hay cuenta de Stripe, las condiciones dicen que el servicio es gratuito y `/pricing` avisa de
-que los planes Pro y Unlimited no están a la venta. El código de Stripe sigue en el backend,
+hay cuenta de Stripe, las condiciones dicen que el servicio es gratuito y `/pricing` muestra
+los planes Pro y Unlimited como «Próximamente», sin precio ni botón. El código de Stripe sigue en el backend,
 inactivo sin claves. El RGPD se aplica por el art. 3.2 (servicio ofrecido en español a
 personas en la UE), aunque el responsable esté fuera de la Unión. El personal del titular
 opera el servicio desde Tailandia, y la política lo declara como transferencia internacional.

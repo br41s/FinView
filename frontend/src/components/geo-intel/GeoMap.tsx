@@ -8,6 +8,7 @@ import {
   Line,
 } from "react-simple-maps";
 import { anchorForSignal, DIRECTION_LABELS, type GeoSignal } from "@/lib/geo";
+import { flyTargetId } from "@/lib/geoView";
 
 // Two base resolutions: coarse 110m by default (tiny, fast first paint), crisp
 // 50m once zoomed in so country outlines don't look faceted. On top of that, at
@@ -40,10 +41,10 @@ function markerRadius(importance: number) {
 
 type View = { center: [number, number]; zoom: number };
 
-// Where the map flies for a selection: onto the signal, or back to the default
-// view when nothing (or nothing visible) is selected.
-function flyTarget(selectedId: string | null, signals: GeoSignal[]): View {
-  const target = selectedId ? signals.find((s) => s.id === selectedId) : null;
+// Where the map flies: onto the signal, or back to the default view when nothing
+// (or nothing visible) is selected.
+function flyTarget(targetId: string | null, signals: GeoSignal[]): View {
+  const target = targetId ? signals.find((s) => s.id === targetId) : null;
   return target
     ? { center: [target.lng, target.lat], zoom: SELECTED_ZOOM }
     : { center: DEFAULT_CENTER, zoom: DEFAULT_ZOOM };
@@ -77,18 +78,18 @@ export function GeoMap({
   const [animate, setAnimate] = useState(true);
 
   // Fly to the selected signal; return to the default view on deselect. Driven
-  // entirely by selectedId so map-marker clicks and Live Feed clicks (which set
-  // the same `selected` state upstream) both trigger the same zoom. `signals`
-  // identity is part of the trigger on purpose: every poll hands down a new
-  // array and re-centres the view, as it always has.
+  // by selectedId so map-marker clicks and Live Feed clicks (which set the same
+  // `selected` state upstream) both trigger the same zoom. A poll hands down a new
+  // `signals` array every minute; the view the user panned to stays through it.
   //
   // Adjusted during render rather than in an effect: React re-runs the render
   // with the new state before committing, so the flown-to view is what paints.
-  const [flownTo, setFlownTo] = useState({ selectedId, signals });
-  if (flownTo.selectedId !== selectedId || flownTo.signals !== signals) {
-    setFlownTo({ selectedId, signals });
+  const targetId = flyTargetId(selectedId, signals);
+  const [flownTo, setFlownTo] = useState(targetId);
+  if (flownTo !== targetId) {
+    setFlownTo(targetId);
     setAnimate(true);
-    setView(flyTarget(selectedId, signals));
+    setView(flyTarget(targetId, signals));
   }
 
   const detail = zoom >= DETAIL_ZOOM;

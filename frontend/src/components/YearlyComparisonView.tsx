@@ -8,7 +8,6 @@ import {
   TableBody,
   TableCell,
   TableFooter,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -20,6 +19,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { SortHeader } from "@/components/SortHeader";
 import { useFlipRows } from "@/components/motion/useFlipRows";
 import {
   BarChart,
@@ -33,6 +33,25 @@ import {
 } from "recharts";
 
 type SortKey = keyof YearlyMetrics;
+
+/** The year; a button when choosing it goes somewhere. */
+function YearButton({
+  year,
+  onSelect,
+  className = "",
+}: Readonly<{ year: number; onSelect?: (year: number) => void; className?: string }>) {
+  if (!onSelect) return <span className={className}>{year}</span>;
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(year)}
+      aria-label={`Ver el año ${year}`}
+      className={`rounded-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${className}`}
+    >
+      {year}
+    </button>
+  );
+}
 
 export function YearlyComparisonView({
   data,
@@ -62,11 +81,6 @@ export function YearlyComparisonView({
         : (b[sortKey] as number);
     return sortAsc ? av - bv : bv - av;
   });
-
-  const arrow = (key: SortKey) => {
-    if (sortKey !== key) return "";
-    return sortAsc ? " ↑" : " ↓";
-  };
 
   // Chart data
   const chartData = data.map((y) => ({
@@ -104,7 +118,7 @@ export function YearlyComparisonView({
             <BarChart data={chartData}>
               <CartesianGrid
                 strokeDasharray="3 3"
-                stroke="hsl(var(--border))"
+                stroke="var(--border)"
               />
               <XAxis
                 dataKey="year"
@@ -121,7 +135,7 @@ export function YearlyComparisonView({
               <Tooltip
                 contentStyle={{
                   backgroundColor: "hsl(var(--card))",
-                  border: "1px solid hsl(var(--border))",
+                  border: "1px solid var(--border)",
                   borderRadius: "8px",
                   color: "hsl(var(--foreground))",
                 }}
@@ -153,12 +167,7 @@ export function YearlyComparisonView({
             {sorted.map((y) => (
               <div key={y.fiscal_year} className="flex flex-col gap-2 p-3">
                 <div className="flex items-center justify-between">
-                  <span
-                    className={`font-semibold ${onYearSelect ? "cursor-pointer text-primary hover:underline" : ""}`}
-                    onClick={() => onYearSelect?.(y.fiscal_year)}
-                  >
-                    {y.fiscal_year}
-                  </span>
+                  <YearButton year={y.fiscal_year} onSelect={onYearSelect} className="font-semibold" />
                   <div className="flex items-center gap-1.5">
                     <Badge variant="secondary">{y.brokers} brokers</Badge>
                     <Badge variant="outline">{y.positions} pos.</Badge>
@@ -167,7 +176,7 @@ export function YearlyComparisonView({
                 <div className="grid grid-cols-2 gap-2 text-sm">
                   <div>
                     <p className="text-xs text-muted-foreground">Dividendos brutos</p>
-                    <p className="font-mono text-green-400">{formatEur(y.dividends_gross)}</p>
+                    <p className="font-mono text-(--fv-success)">{formatEur(y.dividends_gross)}</p>
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Ganancias</p>
@@ -183,7 +192,7 @@ export function YearlyComparisonView({
                   </div>
                   <div>
                     <p className="text-xs text-muted-foreground">Retenciones</p>
-                    <p className="font-mono text-amber-400">{formatEur(y.withholdings)}</p>
+                    <p className="font-mono text-(--fv-ochre)">{formatEur(y.withholdings)}</p>
                   </div>
                 </div>
               </div>
@@ -193,7 +202,7 @@ export function YearlyComparisonView({
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div>
                   <p className="text-xs font-normal text-muted-foreground">Dividendos brutos</p>
-                  <p className="font-mono text-green-400">{formatEur(totals.dividends)}</p>
+                  <p className="font-mono text-(--fv-success)">{formatEur(totals.dividends)}</p>
                 </div>
                 <div>
                   <p className="text-xs font-normal text-muted-foreground">Ganancias</p>
@@ -209,7 +218,7 @@ export function YearlyComparisonView({
                 </div>
                 <div>
                   <p className="text-xs font-normal text-muted-foreground">Retenciones</p>
-                  <p className="font-mono text-amber-400">{formatEur(totals.withholdings)}</p>
+                  <p className="font-mono text-(--fv-ochre)">{formatEur(totals.withholdings)}</p>
                 </div>
               </div>
             </div>
@@ -230,27 +239,27 @@ export function YearlyComparisonView({
                       ["positions", "Posiciones"],
                     ] as [SortKey, string][]
                   ).map(([key, label]) => (
-                    <TableHead
+                    <SortHeader
                       key={key}
-                      className={`cursor-pointer select-none transition-colors hover:text-foreground ${key === "fiscal_year" ? "" : "text-right"}`}
-                      onClick={() => handleSort(key)}
+                      k={key}
+                      sortKey={sortKey}
+                      sortDir={sortAsc ? "asc" : "desc"}
+                      onSort={handleSort}
+                      align={key === "fiscal_year" ? "left" : "right"}
+                      className="h-10 px-2 py-0 align-middle font-medium whitespace-nowrap"
                     >
                       {label}
-                      {arrow(key)}
-                    </TableHead>
+                    </SortHeader>
                   ))}
                 </TableRow>
               </TableHeader>
               <TableBody ref={bodyRef}>
                 {sorted.map((y) => (
                   <TableRow key={y.fiscal_year} data-flip-key={String(y.fiscal_year)}>
-                    <TableCell
-                      className={`font-medium ${onYearSelect ? "cursor-pointer text-primary hover:underline" : ""}`}
-                      onClick={() => onYearSelect?.(y.fiscal_year)}
-                    >
-                      {y.fiscal_year}
+                    <TableCell className="font-medium">
+                      <YearButton year={y.fiscal_year} onSelect={onYearSelect} />
                     </TableCell>
-                    <TableCell className="text-right font-mono text-green-400">
+                    <TableCell className="text-right font-mono text-(--fv-success)">
                       {formatEur(y.dividends_gross)}
                     </TableCell>
                     <TableCell
@@ -268,7 +277,7 @@ export function YearlyComparisonView({
                     >
                       {formatEur(y.net_capital)}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-amber-400">
+                    <TableCell className="text-right font-mono text-(--fv-ochre)">
                       {formatEur(y.withholdings)}
                     </TableCell>
                     <TableCell className="text-right">
@@ -283,7 +292,7 @@ export function YearlyComparisonView({
               <TableFooter>
                 <TableRow className="font-semibold">
                   <TableCell>Total</TableCell>
-                  <TableCell className="text-right font-mono text-green-400">
+                  <TableCell className="text-right font-mono text-(--fv-success)">
                     {formatEur(totals.dividends)}
                   </TableCell>
                   <TableCell
@@ -301,7 +310,7 @@ export function YearlyComparisonView({
                   >
                     {formatEur(totals.net)}
                   </TableCell>
-                  <TableCell className="text-right font-mono text-amber-400">
+                  <TableCell className="text-right font-mono text-(--fv-ochre)">
                     {formatEur(totals.withholdings)}
                   </TableCell>
                   <TableCell />

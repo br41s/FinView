@@ -170,7 +170,7 @@ export function DividendYieldTable({
                   </td>
                   <td className="py-2 text-muted-foreground text-sm hidden sm:table-cell">
                     <span
-                      className={isNonEur ? "text-blue-400 font-medium" : ""}
+                      className={isNonEur ? "text-primary font-medium" : ""}
                       title={currencyTooltip}
                     >
                       {d.currency ?? "EUR"}

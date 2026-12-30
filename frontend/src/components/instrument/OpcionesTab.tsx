@@ -8,7 +8,8 @@ import { bestEffort } from "@/lib/bestEffort";
 import { fmt, fmtPct } from "@/lib/format";
 import { LazyPriceChart } from "@/components/charts/LazyPriceChart";
 import type { PriceLine } from "@/components/charts/PriceChart";
-import { CHART_SCOPES, SCOPE_PARAMS, type ChartScope } from "@/lib/chartMarkers";
+import { ChartScopes, NoPrices } from "@/components/charts/ChartScopes";
+import { SCOPE_PARAMS, type ChartScope } from "@/lib/chartMarkers";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -256,27 +257,19 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
       </div>
 
       {/* Underlying chart with spot + near-money strikes from the selected expiry */}
-      {ohlc && ohlc.length > 0 && (
+      {ohlc && (
         <div className="fv-fade">
-          <div className="mb-1 flex items-center justify-end gap-0.5">
-            {CHART_SCOPES.map((s) => (
-              <button
-                key={s}
-                onClick={() => setScope(s)}
-                className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                  scope === s
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                }`}
-              >
-                {s}
-              </button>
-            ))}
+          <div className="mb-1 flex justify-end">
+            <ChartScopes value={scope} onChange={setScope} />
           </div>
           <div
             className={`transition-opacity motion-reduce:transition-none ${loadedOhlc?.scope === scope ? "" : "opacity-50"}`}
           >
-            <LazyPriceChart data={ohlc} priceLines={priceLines} height={280} />
+            {ohlc.length > 0 ? (
+              <LazyPriceChart data={ohlc} priceLines={priceLines} height={280} />
+            ) : (
+              <NoPrices height={280} />
+            )}
           </div>
         </div>
       )}
@@ -288,6 +281,8 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
           {expirations && expirations.length > 0 && (
             <div className="flex items-center gap-1 text-xs">
               <button
+                type="button"
+                aria-label="Vencimiento anterior"
                 disabled={expIdx === 0}
                 onClick={() => setExpIdxState({ symbol, idx: Math.max(0, expIdx - 1) })}
                 className="rounded p-0.5 transition-[background-color,opacity] hover:bg-muted disabled:opacity-30"
@@ -299,6 +294,8 @@ export function OpcionesTab({ symbol }: { symbol: string }) {
                 {expIdx + 1}/{expirations.length}
               </span>
               <button
+                type="button"
+                aria-label="Vencimiento siguiente"
                 disabled={expIdx >= expirations.length - 1}
                 onClick={() =>
                   setExpIdxState({ symbol, idx: Math.min(expirations.length - 1, expIdx + 1) })

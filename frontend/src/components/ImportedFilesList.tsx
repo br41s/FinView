@@ -27,12 +27,12 @@ const BROKER_LABELS: Record<string, string> = {
 };
 
 const BROKER_COLORS: Record<string, string> = {
-  tr: "bg-blue-500/15 text-blue-400",
-  degiro: "bg-green-500/15 text-green-400",
-  ibkr: "bg-red-500/15 text-red-400",
-  ing: "bg-orange-500/15 text-orange-400",
-  bbva: "bg-cyan-500/15 text-cyan-400",
-  etoro: "bg-purple-500/15 text-purple-400",
+  tr: "bg-blue-500/15 text-blue-700 dark:text-blue-400",
+  degiro: "bg-green-500/15 text-green-700 dark:text-green-400",
+  ibkr: "bg-red-500/15 text-red-700 dark:text-red-400",
+  ing: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
+  bbva: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-400",
+  etoro: "bg-purple-500/15 text-purple-700 dark:text-purple-400",
 };
 
 function formatDate(iso: string): string {

@@ -2,6 +2,7 @@
 
 import { Fragment } from "react";
 
+import { ExpandButton } from "@/components/ExpandButton";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { CollapseRow } from "@/components/motion/Collapse";
 import { useFlipRows } from "@/components/motion/useFlipRows";
@@ -20,7 +21,6 @@ import { fmt } from "@/lib/format";
 import type { PositionSortKey } from "@/lib/positionsView";
 
 import {
-  ExpandButton,
   GeoBadge,
   plClassOf,
   PlAmount,

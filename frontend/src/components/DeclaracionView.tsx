@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ErrorState } from "@/components/ErrorState";
 import { api } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import type {
@@ -22,34 +24,48 @@ const CATEGORY_LABEL: Record<ManualSavingsIncome["category"], string> = {
   RCM: "Intereses / dividendos", // legacy entries
 };
 
+const errorText = (e: unknown) => (e instanceof Error ? e.message : "Error desconocido");
+
+/** One instance per year: a late answer or an unsaved form cannot leak into another. */
 export function DeclaracionView({ fiscalYear }: { fiscalYear: number }) {
+  return <YearDeclaration key={fiscalYear} fiscalYear={fiscalYear} />;
+}
+
+function YearDeclaration({ fiscalYear }: { fiscalYear: number }) {
   const [profile, setProfile] = useState<FiscalProfile | null>(null);
   const [manual, setManual] = useState<ManualSavingsIncome[]>([]);
   const [estimate, setEstimate] = useState<SavingsEstimate | null>(null);
-  // The year whose initial load has settled. "Loading" is derived from it, so
-  // a fiscalYear change shows the spinner without a synchronous reset in the
-  // effect, and a late response for another year cannot end this year's load.
-  const [loadedYear, setLoadedYear] = useState<number | null>(null);
-  const loading = loadedYear !== fiscalYear;
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Never rejects: a failure replaces the page with an error and a retry. After a save
+  // too, because the figures on screen would no longer match what was saved.
   const refresh = useCallback(
     () =>
       Promise.all([
         api.fiscalProfile(fiscalYear) as Promise<FiscalProfile>,
         api.manualIncome(fiscalYear) as Promise<ManualSavingsIncome[]>,
         api.savingsEstimate(fiscalYear),
-      ]).then(([p, m, e]) => {
-        setProfile(p);
-        setManual(m);
-        setEstimate(e);
-      }),
+      ])
+        .then(([p, m, e]) => {
+          setProfile(p);
+          setManual(m);
+          setEstimate(e);
+          setLoadError(null);
+        })
+        .catch((e: unknown) => setLoadError(errorText(e))),
     [fiscalYear],
   );
 
   useEffect(() => {
-    refresh().finally(() => setLoadedYear(fiscalYear));
-  }, [refresh, fiscalYear]);
+    refresh();
+  }, [refresh]);
+
+  function retry() {
+    setProfile(null);
+    setLoadError(null);
+    refresh();
+  }
 
   async function saveProfile() {
     if (!profile) return;
@@ -65,12 +81,16 @@ export function DeclaracionView({ fiscalYear }: { fiscalYear: number }) {
         prior_gp_loss: profile.prior_gp_loss,
       });
       await refresh();
+    } catch (e) {
+      toast.error("No se han podido guardar tus datos", { description: errorText(e) });
     } finally {
       setSaving(false);
     }
   }
 
-  if (loading || !profile || !estimate) {
+  if (loadError) return <ErrorState message={loadError} onRetry={retry} />;
+
+  if (!profile || !estimate) {
     return (
       <div className="grid gap-6 lg:grid-cols-[1fr_380px]" role="status">
         <span className="sr-only">Cargando estimación…</span>
@@ -311,7 +331,13 @@ export function DeclaracionView({ fiscalYear }: { fiscalYear: number }) {
               variant="outline"
               size="sm"
               className="w-full"
-              onClick={() => api.exportSavingsEstimate(fiscalYear)}
+              onClick={() =>
+                api.exportSavingsEstimate(fiscalYear).catch((e: unknown) =>
+                  toast.error("No se ha podido descargar el resumen", {
+                    description: errorText(e),
+                  }),
+                )
+              }
             >
               Descargar resumen (CSV)
             </Button>
@@ -353,14 +379,20 @@ function ManualIncomeCard({
       setAmount("");
       setWithholding("");
       await onChanged();
+    } catch (e) {
+      toast.error("No se ha podido añadir el ingreso", { description: errorText(e) });
     } finally {
       setBusy(false);
     }
   }
 
   async function remove(id: number) {
-    await api.deleteManualIncome(id);
-    await onChanged();
+    try {
+      await api.deleteManualIncome(id);
+      await onChanged();
+    } catch (e) {
+      toast.error("No se ha podido eliminar el ingreso", { description: errorText(e) });
+    }
   }
 
   return (

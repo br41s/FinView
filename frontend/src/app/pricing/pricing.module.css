@@ -6,19 +6,6 @@
 }
 
 /* ── Suspense fallback ── */
-.loading {
-  background: var(--fv-paper);
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.loadingText {
-  color: var(--fv-ink-40);
-  font-family: var(--fv-font-sans);
-}
-
 /* ── Hero ── */
 .hero {
   max-width: 1320px;
@@ -71,30 +58,6 @@
 }
 
 /* ── Alerts ── */
-.alertWrap {
-  max-width: 600px;
-  margin: 0 auto 24px;
-  padding: 0 32px;
-}
-
-.alertSuccess {
-  background: rgba(107,122,58,0.08);
-  border: 1px solid rgba(107,122,58,0.2);
-  border-radius: 12px;
-  padding: 16px 20px;
-  color: var(--fv-success);
-  font-size: 14px;
-}
-
-.alertCanceled {
-  background: rgba(154,107,31,0.08);
-  border: 1px solid rgba(154,107,31,0.2);
-  border-radius: 12px;
-  padding: 16px 20px;
-  color: var(--fv-ochre);
-  font-size: 14px;
-}
-
 /* ── Plans ── */
 .plansSection {
   max-width: 1100px;
@@ -126,21 +89,6 @@
   box-shadow: var(--fv-shadow-lg);
 }
 
-.planBadge {
-  position: absolute;
-  top: -12px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--fv-ochre);
-  color: var(--fv-paper);
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  border-radius: 999px;
-  padding: 5px 14px;
-}
-
 .planName {
   font-size: 13px;
   font-weight: 600;
@@ -170,22 +118,21 @@
   line-height: 1;
 }
 
-.planPriceHighlight {
+.planSoon,
+.planSoonHighlight {
   font-family: var(--fv-font-display);
-  font-size: 40px;
-  color: var(--fv-invert-ink);
-  line-height: 1;
+  font-size: clamp(20px, 2.6vw, 30px);
+  line-height: 40px;
+  color: var(--fv-ink-60);
+}
+
+.planSoonHighlight {
+  color: var(--fv-ochre-soft);
 }
 
 .planPeriod {
   font-size: 15px;
   color: var(--fv-ink-60);
-  margin-left: 4px;
-}
-
-.planPeriodHighlight {
-  font-size: 15px;
-  color: var(--fv-invert-ink-60);
   margin-left: 4px;
 }
 
@@ -206,7 +153,9 @@
 }
 
 .planBtn {
-  width: 100%;
+  display: block;
+  text-align: center;
+  text-decoration: none;
   border-radius: var(--fv-r-pill);
   padding: 13px;
   font-size: 14px;
@@ -217,25 +166,6 @@
   background: transparent;
   color: var(--fv-ink);
   border: 1px solid var(--fv-ink-30);
-}
-
-.planBtnHighlight {
-  width: 100%;
-  border-radius: var(--fv-r-pill);
-  padding: 13px;
-  font-size: 14px;
-  font-family: var(--fv-font-sans);
-  font-weight: 600;
-  cursor: pointer;
-  margin-bottom: 28px;
-  background: var(--fv-ochre);
-  color: var(--fv-invert-ink);
-  border: none;
-}
-
-.planBtnLoading {
-  cursor: default;
-  opacity: 0.6;
 }
 
 .planFeatures {
@@ -377,10 +307,6 @@
     font-size: 16px;
   }
 
-  .alertWrap {
-    padding: 0 20px;
-  }
-
   .plansSection {
     padding: 0 20px 64px;
   }
@@ -444,21 +370,15 @@
   transform: scale(0.98);
 }
 
-.planBtn,
-.planBtnHighlight {
+.planBtn {
   transition: background-color 150ms ease, opacity 150ms ease, transform 120ms ease;
 }
 
-.planBtn:hover:not(:disabled) {
+.planBtn:hover {
   background: var(--fv-ink-05);
 }
 
-.planBtnHighlight:hover:not(:disabled) {
-  opacity: 0.9;
-}
-
-.planBtn:active:not(:disabled),
-.planBtnHighlight:active:not(:disabled) {
+.planBtn:active {
   transform: scale(0.98);
 }
 
@@ -473,7 +393,6 @@
 @media (prefers-reduced-motion: reduce) {
   .ctaPrimary,
   .planBtn,
-  .planBtnHighlight,
   .faqToggle {
     transition: none;
   }

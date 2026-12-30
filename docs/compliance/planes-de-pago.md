@@ -16,7 +16,9 @@ Antes de activar pagos:
 4. Comprobar en Stripe que los precios incluyen impuestos y que la cancelación se aplica al
    final del periodo, que es lo que afirman las cláusulas.
 5. Subir `TERMS_VERSION` para que todos los usuarios acepten la nueva versión.
-6. Quitar de `/pricing` el aviso de que los planes de pago no están a la venta.
+6. Devolver a `/pricing` los precios de la tabla de abajo, los botones de compra
+   (`api.billing.checkout`) y los avisos de `?success` y `?canceled` con los que vuelve Stripe, y
+   quitar «Próximamente». Se retiraron el 2026-12-30.
 
 Como titular es una LLC de Nuevo México que vende a consumidores de la UE, revisar también
 con un asesor el IVA de servicios digitales (ventanilla única) antes del primer cobro.

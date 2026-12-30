@@ -127,13 +127,13 @@ export function DividendsTable({
               <td className="py-2 text-right">
                 {formatEur(d.total_gross_eur)}
               </td>
-              <td className="py-2 text-right text-red-400 hidden sm:table-cell">
+              <td className="py-2 text-right text-(--fv-danger) hidden sm:table-cell">
                 {formatEur(d.total_withholding_eur)}
               </td>
-              <td className="py-2 text-right text-green-400">
+              <td className="py-2 text-right text-(--fv-success)">
                 {formatEur(d.total_net_eur)}
               </td>
-              <td className="py-2 text-right text-blue-400 hidden md:table-cell">
+              <td className="py-2 text-right text-foreground hidden md:table-cell">
                 {pctCobrado(d.total_net_eur, d.invested)}
               </td>
               <td className="py-2 text-right text-muted-foreground">
