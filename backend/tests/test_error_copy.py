@@ -45,7 +45,11 @@ ENGLISH_MARKERS = re.compile(
     re.I,
 )
 
-DETAIL = re.compile(r'detail=(?:f?)(["\'])((?:\\.|(?!\1).)*)\1')
+# Both spellings: `detail="…"` and the positional `HTTPException(403, "…")`, which hid the
+# English copy of the accounts API until 2026-12-30.
+DETAIL = re.compile(
+    r'(?:detail=|HTTPException\(\s*[\w.]+\s*,\s*)f?(["\'])((?:\\.|(?!\1).)*)\1'
+)
 
 
 def _detail_strings():

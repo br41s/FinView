@@ -82,18 +82,21 @@ def list_accounts(db: DbSession, user: CurrentUser):
     ]
 
 
+@router.post(
+    "", response_model=AccountOut, status_code=status.HTTP_201_CREATED, include_in_schema=False
+)
 @router.post("/", response_model=AccountOut, status_code=status.HTTP_201_CREATED)
 def create_account(data: AccountCreate, db: DbSession, user: CurrentUser):
     """Create a new broker account."""
     # Validate broker
     valid_brokers = [b.value for b in Broker]
     if data.broker not in valid_brokers:
-        raise HTTPException(400, f"Invalid broker. Must be one of: {valid_brokers}")
+        raise HTTPException(400, f"Bróker no válido. Debe ser uno de: {valid_brokers}")
 
     # Check subscription limits
     allowed = check_account_limit(db, user)
     if not allowed:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Account limit reached for your plan")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Has llegado al límite de cuentas de tu plan")
 
     # Check duplicate
     existing = (
@@ -106,7 +109,7 @@ def create_account(data: AccountCreate, db: DbSession, user: CurrentUser):
         .first()
     )
     if existing:
-        raise HTTPException(409, "Account already exists for this broker + account ID")
+        raise HTTPException(409, "Ya tienes una cuenta de este bróker con ese ID")
 
     account = Account(
         user_id=user.id,
@@ -136,7 +139,7 @@ def update_account(account_id: int, data: AccountUpdate, db: DbSession, user: Cu
         .first()
     )
     if not account:
-        raise HTTPException(404, "Account not found")
+        raise HTTPException(404, "Cuenta no encontrada")
 
     if data.name is not None:
         account.name = data.name
@@ -165,7 +168,7 @@ def delete_account(account_id: int, db: DbSession, user: CurrentUser):
         .first()
     )
     if not account:
-        raise HTTPException(404, "Account not found")
+        raise HTTPException(404, "Cuenta no encontrada")
 
     delete_account_cascade(db, account_id, user.id)
     db.commit()

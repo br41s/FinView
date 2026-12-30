@@ -12,6 +12,8 @@ All notable changes to FinView are documented here.
 - Los colores de ganancias, avisos y subida de archivos se leen también en el tema claro.
 
 #### Fixed
+- **Añadir una cuenta de bróker o una inversión alternativa vuelve a funcionar**: el servidor la rechazaba (error 405).
+- Los errores de cuentas, transacciones, alternativos y declaración salen en español.
 - **Derivados pedía dos veces la cadena de opciones** al abrir una fila, una por diseño (móvil y
   escritorio), y otra más por cada alerta del mismo ticker.
 - **El mapa de Ideas volvía al centro cada minuto** aunque lo hubieras movido, y la señal abierta no se actualizaba.

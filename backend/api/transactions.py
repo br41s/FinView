@@ -146,6 +146,9 @@ def capital_gains(db: DbSession, user: CurrentUser, fiscal_year: int | None = No
 # --------------- manual transaction CRUD ---------------
 
 
+@router.post(
+    "", response_model=TransactionOut, status_code=status.HTTP_201_CREATED, include_in_schema=False
+)
 @router.post("/", response_model=TransactionOut, status_code=status.HTTP_201_CREATED)
 def create_transaction(data: TransactionCreate, db: DbSession, user: CurrentUser):
     """Manually add a transaction."""
@@ -157,14 +160,14 @@ def create_transaction(data: TransactionCreate, db: DbSession, user: CurrentUser
         .first()
     )
     if not account:
-        raise HTTPException(404, "Account not found")
+        raise HTTPException(404, "Cuenta no encontrada")
 
     # Validate type
     valid_types = [t.value for t in TransactionType]
     if data.type not in valid_types:
-        raise HTTPException(400, f"Invalid type. Must be one of: {valid_types}")
+        raise HTTPException(400, f"Tipo no válido. Debe ser uno de: {valid_types}")
     if data.withholding_tax < 0:
-        raise HTTPException(422, "withholding_tax must be a positive magnitude")
+        raise HTTPException(422, "La retención se escribe en positivo")
 
     gross = data.quantity * data.price
     net_eur = trade_net_amount(
@@ -208,7 +211,7 @@ def update_transaction(tx_id: int, data: TransactionUpdate, db: DbSession, user:
     lock_fifo_recalculation(db, user.id)
     tx = db.query(Transaction).filter(Transaction.id == tx_id).first()
     if not tx:
-        raise HTTPException(404, "Transaction not found")
+        raise HTTPException(404, "Transacción no encontrada")
 
     # Verify ownership
     account = (
@@ -217,10 +220,10 @@ def update_transaction(tx_id: int, data: TransactionUpdate, db: DbSession, user:
         .first()
     )
     if not account:
-        raise HTTPException(404, "Transaction not found")
+        raise HTTPException(404, "Transacción no encontrada")
 
     if tx.import_id is not None:
-        raise HTTPException(409, "Cannot edit imported transactions. Delete the import instead.")
+        raise HTTPException(409, "No se pueden editar transacciones importadas. Elimina la importación.")
 
     if data.name is not None:
         tx.name = data.name
@@ -257,7 +260,7 @@ def delete_transaction(tx_id: int, db: DbSession, user: CurrentUser):
     lock_fifo_recalculation(db, user.id)
     tx = db.query(Transaction).filter(Transaction.id == tx_id).first()
     if not tx:
-        raise HTTPException(404, "Transaction not found")
+        raise HTTPException(404, "Transacción no encontrada")
 
     account = (
         db.query(Account)
@@ -265,10 +268,10 @@ def delete_transaction(tx_id: int, db: DbSession, user: CurrentUser):
         .first()
     )
     if not account:
-        raise HTTPException(404, "Transaction not found")
+        raise HTTPException(404, "Transacción no encontrada")
 
     if tx.import_id is not None:
-        raise HTTPException(409, "Cannot delete imported transactions. Delete the import instead.")
+        raise HTTPException(409, "No se pueden borrar transacciones importadas. Elimina la importación.")
 
     affected_year = tx.trade_date.year
     db.query(CrossBrokerLot).filter(
