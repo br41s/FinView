@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { flushSync } from "react-dom";
 import { Moon, Sun } from "lucide-react";
 import { useTheme } from "next-themes";
 
@@ -36,11 +37,18 @@ export function ThemeToggle() {
   const isDark = resolvedTheme === "dark";
   const label = isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro";
 
+  // Cross-fade the whole page where the browser can; elsewhere it just switches.
+  function toggle() {
+    const apply = () => flushSync(() => setTheme(isDark ? "light" : "dark"));
+    if (document.startViewTransition) document.startViewTransition(apply);
+    else apply();
+  }
+
   return (
     <Button
       variant="ghost"
       size="icon"
-      onClick={() => setTheme(isDark ? "light" : "dark")}
+      onClick={toggle}
       aria-pressed={isDark}
       title={label}
       aria-label={label}

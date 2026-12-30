@@ -14,7 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { SharedElement } from "@/components/motion/PageTransition";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -48,16 +48,18 @@ export function QuickNav({ current }: Readonly<{ current: QuickNavPage }>) {
   }, [current]);
 
   return (
-    <nav
-      ref={navRef}
-      aria-label="Secciones"
-      className="flex items-center gap-0.5 overflow-x-auto [scrollbar-width:none]"
-    >
-      {NAV_ITEMS.map((item) => (
-        <NavLink key={item.href} {...item} active={item.href === current} />
-      ))}
-      <NavLink href="/dashboard?view=importar" label="Importar" Icon={Upload} active={false} />
-    </nav>
+    <SharedElement name="fv-nav">
+      <nav
+        ref={navRef}
+        aria-label="Secciones"
+        className="flex items-center gap-0.5 overflow-x-auto [scrollbar-width:none] sm:overflow-visible"
+      >
+        {NAV_ITEMS.map((item) => (
+          <NavLink key={item.href} {...item} active={item.href === current} />
+        ))}
+        <NavLink href="/dashboard?view=importar" label="Importar" Icon={Upload} active={false} />
+      </nav>
+    </SharedElement>
   );
 }
 
@@ -68,26 +70,32 @@ function NavLink({
   active,
 }: Readonly<{ href: string; label: string; Icon: LucideIcon; active: boolean }>) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Link
-            href={href}
-            aria-label={label}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "inline-flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1 text-[11px] transition-colors sm:h-8 sm:flex-row sm:gap-1.5 sm:text-xs",
-              active
-                ? "bg-accent font-medium text-foreground"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground",
-            )}
-          />
-        }
+    <Link
+      href={href}
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "group/nav-link relative isolate inline-flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-1 text-[11px] transition-colors sm:h-8 sm:flex-row sm:gap-1.5 sm:text-xs",
+        active
+          ? "font-medium text-foreground"
+          : "text-muted-foreground hover:bg-accent hover:text-foreground",
+      )}
+    >
+      {active && (
+        <SharedElement name="fv-nav-active">
+          <span aria-hidden className="absolute inset-0 -z-10 rounded-md bg-accent" />
+        </SharedElement>
+      )}
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className="whitespace-nowrap sm:hidden xl:inline">{label}</span>
+      {/* Plain CSS on purpose: closing the UI kit's tooltip runs flushSync, and on a
+          link that navigates that cancels the page transition. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute top-full left-1/2 z-50 mt-1 hidden -translate-x-1/2 rounded-md bg-foreground px-3 py-1.5 text-xs font-normal whitespace-nowrap text-background opacity-0 transition-opacity group-hover/nav-link:opacity-100 group-focus-visible/nav-link:opacity-100 sm:block xl:hidden"
       >
-        <Icon className="h-4 w-4 shrink-0" />
-        <span className="whitespace-nowrap sm:hidden xl:inline">{label}</span>
-      </TooltipTrigger>
-      <TooltipContent className="xl:hidden">{label}</TooltipContent>
-    </Tooltip>
+        {label}
+      </span>
+    </Link>
   );
 }

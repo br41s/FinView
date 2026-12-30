@@ -25,6 +25,24 @@ Default is `system`; `ThemeToggle` in the header makes it an explicit choice.
   silently drops the colour. Ideas hardcoded its light palette until 2026-10-02 and
   stayed light in dark mode.
 
+## Motion
+
+One vocabulary, in `globals.css` («Motion») and `components/motion/`; no animation library.
+
+- **Page changes** are React's `<ViewTransition>` (`PageTransition`, mounted by `app/template.tsx` and
+  `app/blog/template.tsx`), from the React build Next bundles: no experimental flag, and a browser without the API
+  just swaps pages. `SharedElement` keeps an element in place between pages (`QuickNav` and its highlight).
+- **`flushSync` during a navigation cancels the page transition**, silently in production. Base UI's
+  `Tooltip` calls it on closing, so a link that navigates uses a CSS label or `title`, not `Tooltip`.
+- `.fv-enter` (a view arriving), `.fv-stagger` (children of a grid, one after another), `.fv-fade`, `.fv-lift`
+  (a clickable card only), `Collapse` / `CollapseRow` (expanding rows; closed content is unmounted),
+  `useFlipRows` (rows slide on a sort), `AnimatedNumber` (a figure that changes).
+- **A figure is never invented on the way.** `AnimatedNumber` shows its first value as it is, never counts up
+  from zero, never animates from or to `null`, and ends on the exact number (`src/lib/motion.ts`, tested).
+  Tax boxes and anything the user copies into a return do not use it.
+- Nothing waits for an animation: 120-400 ms, no delay before content past 280 ms.
+- `prefers-reduced-motion` is handled in that block for all of the above. A new keyframe goes there too.
+
 ## Page header and footer
 
 Every signed-in top-level page renders `components/PageHeader.tsx`. Its first row is the
