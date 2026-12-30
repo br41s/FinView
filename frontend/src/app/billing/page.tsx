@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { api } from "@/lib/api";
-import { LoadingDots } from "@/components/loading-dots";
+import { Skeleton } from "@/components/ui/skeleton";
 import { AccountDataRights } from "@/components/AccountDataRights";
 
 interface Subscription {
@@ -31,15 +31,41 @@ const tierBadgeColor: Record<string, string> = {
 
 export default function BillingPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="flex min-h-screen items-center justify-center">
-          <LoadingDots text="Cargando facturación" />
-        </div>
-      }
-    >
+    <Suspense fallback={<BillingSkeleton />}>
       <BillingContent />
     </Suspense>
+  );
+}
+
+/** The page's shape while the plan loads: its title, the plan card and the account card. */
+function BillingSkeleton() {
+  return (
+    <div role="status" aria-label="Cargando facturación" className="mx-auto max-w-2xl p-6">
+      <h1 className="text-3xl font-bold mb-6">Facturación</h1>
+      <Card className="mb-6">
+        <CardHeader className="flex flex-row items-center justify-between">
+          <Skeleton className="h-5 w-24" />
+          <Skeleton className="h-5 w-12" />
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 gap-4">
+            <Skeleton className="h-10" />
+            <Skeleton className="h-10" />
+          </div>
+          <Skeleton className="h-8 w-40" />
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <Skeleton className="h-5 w-20" />
+        </CardHeader>
+        <CardContent className="space-y-2">
+          <Skeleton className="h-5" />
+          <Skeleton className="h-5" />
+          <Skeleton className="h-7 w-44" />
+        </CardContent>
+      </Card>
+    </div>
   );
 }
 
@@ -76,17 +102,11 @@ function BillingContent() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <LoadingDots text="Cargando facturación" />
-      </div>
-    );
-  }
+  if (loading) return <BillingSkeleton />;
 
   if (error) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 text-center">
+      <div className="fv-enter flex min-h-screen flex-col items-center justify-center gap-4 text-center">
         <AlertCircle className="h-8 w-8 text-destructive" />
         <p className="text-sm text-muted-foreground">{error}</p>
         <Button
@@ -107,108 +127,111 @@ function BillingContent() {
     <div className="mx-auto max-w-2xl p-6">
       <h1 className="text-3xl font-bold mb-6">Facturación</h1>
 
-      {success && (
-        <div className="mb-6 rounded-lg border p-4 text-sm" style={{ background: 'rgba(107,122,58,0.08)', borderColor: 'rgba(107,122,58,0.25)', color: 'var(--fv-success,#6B7A3A)' }}>
-          ¡Tu suscripción se ha activado correctamente!
-        </div>
-      )}
+      {/* The title is already there under the skeleton; only what loaded arrives. */}
+      <div className="fv-stagger">
+        {success && (
+          <div className="mb-6 rounded-lg border p-4 text-sm" style={{ background: 'rgba(107,122,58,0.08)', borderColor: 'rgba(107,122,58,0.25)', color: 'var(--fv-success,#6B7A3A)' }}>
+            ¡Tu suscripción se ha activado correctamente!
+          </div>
+        )}
 
-      {canceled && (
-        <div className="mb-6 rounded-lg border p-4 text-sm" style={{ background: 'rgba(154,107,31,0.08)', borderColor: 'rgba(154,107,31,0.25)', color: 'var(--fv-ochre,#9A6B1F)' }}>
-          El pago fue cancelado. Tu plan no ha cambiado.
-        </div>
-      )}
+        {canceled && (
+          <div className="mb-6 rounded-lg border p-4 text-sm" style={{ background: 'rgba(154,107,31,0.08)', borderColor: 'rgba(154,107,31,0.25)', color: 'var(--fv-ochre,#9A6B1F)' }}>
+            El pago fue cancelado. Tu plan no ha cambiado.
+          </div>
+        )}
 
-      {/* Current plan card */}
-      <Card className="mb-6">
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="flex items-center gap-2">
-            <CreditCard className="h-5 w-5" />
-            Tu plan
-          </CardTitle>
-          <Badge className={tierBadgeColor[sub?.tier || "FREE"]}>
-            {sub?.label || "Free"}
-          </Badge>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <div>
-              <p className="text-muted-foreground">Cuentas de broker</p>
-              <p className="font-medium">Máx. {sub?.max_accounts || 2}</p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">Importaciones/mes</p>
-              <p className="font-medium">
-                {typeof sub?.imports_this_month === "number"
-                  ? `${sub.imports_this_month} / ${sub.max_imports_per_month}`
-                  : `Máx. ${sub?.max_imports_per_month || 5}`}
-              </p>
-              {typeof sub?.imports_this_month === "number" &&
-                sub.imports_this_month >= sub.max_imports_per_month && (
-                  <p className="text-xs text-destructive mt-0.5">
-                    Límite alcanzado este mes
-                  </p>
-                )}
-            </div>
-            {sub?.status && (
+        {/* Current plan card */}
+        <Card className="mb-6">
+          <CardHeader className="flex flex-row items-center justify-between">
+            <CardTitle className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5" />
+              Tu plan
+            </CardTitle>
+            <Badge className={tierBadgeColor[sub?.tier || "FREE"]}>
+              {sub?.label || "Free"}
+            </Badge>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
-                <p className="text-muted-foreground">Estado</p>
-                <p className="font-medium capitalize">
-                  {sub.status.toLowerCase().replace("_", " ")}
-                </p>
+                <p className="text-muted-foreground">Cuentas de broker</p>
+                <p className="font-medium">Máx. {sub?.max_accounts || 2}</p>
               </div>
-            )}
-            {sub?.current_period_end && (
               <div>
-                <p className="text-muted-foreground">Próxima renovación</p>
+                <p className="text-muted-foreground">Importaciones/mes</p>
                 <p className="font-medium">
-                  {new Date(sub.current_period_end).toLocaleDateString("es-ES")}
+                  {typeof sub?.imports_this_month === "number"
+                    ? `${sub.imports_this_month} / ${sub.max_imports_per_month}`
+                    : `Máx. ${sub?.max_imports_per_month || 5}`}
                 </p>
+                {typeof sub?.imports_this_month === "number" &&
+                  sub.imports_this_month >= sub.max_imports_per_month && (
+                    <p className="text-xs text-destructive mt-0.5">
+                      Límite alcanzado este mes
+                    </p>
+                  )}
               </div>
-            )}
-          </div>
+              {sub?.status && (
+                <div>
+                  <p className="text-muted-foreground">Estado</p>
+                  <p className="font-medium capitalize">
+                    {sub.status.toLowerCase().replace("_", " ")}
+                  </p>
+                </div>
+              )}
+              {sub?.current_period_end && (
+                <div>
+                  <p className="text-muted-foreground">Próxima renovación</p>
+                  <p className="font-medium">
+                    {new Date(sub.current_period_end).toLocaleDateString("es-ES")}
+                  </p>
+                </div>
+              )}
+            </div>
 
-          <div className="flex gap-3 pt-2">
-            {sub?.has_stripe_subscription ? (
-              <Button
-                onClick={handlePortal}
-                disabled={portalLoading}
-                variant="outline"
-              >
-                <ExternalLink className="mr-2 h-4 w-4" />
-                {portalLoading ? "Redirigiendo..." : "Gestionar suscripción"}
-              </Button>
-            ) : (
-              <Button onClick={() => router.push("/pricing")}>
-                <Sparkles className="mr-2 h-4 w-4" />
-                Mejorar plan
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+            <div className="flex gap-3 pt-2">
+              {sub?.has_stripe_subscription ? (
+                <Button
+                  onClick={handlePortal}
+                  disabled={portalLoading}
+                  variant="outline"
+                >
+                  <ExternalLink className="mr-2 h-4 w-4" />
+                  {portalLoading ? "Redirigiendo..." : "Gestionar suscripción"}
+                </Button>
+              ) : (
+                <Button onClick={() => router.push("/pricing")}>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Mejorar plan
+                </Button>
+              )}
+            </div>
+          </CardContent>
+        </Card>
 
-      {/* Account info card */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Cuenta</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Email</span>
-            <span>{session?.user?.email}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Nombre</span>
-            <span>{session?.user?.name}</span>
-          </div>
-          <AccountDataRights />
-        </CardContent>
-      </Card>
+        {/* Account info card */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Cuenta</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Email</span>
+              <span>{session?.user?.email}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Nombre</span>
+              <span>{session?.user?.name}</span>
+            </div>
+            <AccountDataRights />
+          </CardContent>
+        </Card>
 
-      <Button variant="ghost" className="mt-6" onClick={() => router.push("/dashboard")}>
-        Volver al dashboard
-      </Button>
+        <Button variant="ghost" className="mt-6" onClick={() => router.push("/dashboard")}>
+          Volver al dashboard
+        </Button>
+      </div>
     </div>
   );
 }

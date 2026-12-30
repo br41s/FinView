@@ -398,7 +398,7 @@ export function CasillasTable({
         </div>
       )}
       {selectedBroker && (
-        <p className="-mt-4 text-xs text-muted-foreground">
+        <p className="fv-fade -mt-4 text-xs text-muted-foreground">
           Mostrando solo la aportación de <strong>{selectedBroker}</strong> a
           cada casilla — compara estos importes con el informe fiscal de {selectedBroker}.
         </p>

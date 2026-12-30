@@ -7,6 +7,7 @@ import { Download, Trash2 } from "lucide-react";
 import { api } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Collapse } from "@/components/motion/Collapse";
 
 /**
  * The user's data rights, exercisable without writing to anyone: download
@@ -60,47 +61,50 @@ export function AccountDataRights() {
         )}
       </div>
 
-      {confirming && (
-        <div className="space-y-3 rounded-lg border border-destructive/40 p-4">
-          <p>
-            Se borrarán de forma <strong>inmediata e irreversible</strong> tu cuenta, tus
-            importaciones, operaciones, cálculos fiscales y listas de seguimiento. Descarga antes tus datos si
-            quieres conservarlos.
-          </p>
-          <Input
-            type="password"
-            placeholder="Tu contraseña"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            className="max-w-xs"
-          />
-          <div className="flex gap-3">
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleDelete}
-              disabled={deleting || password.length === 0}
-            >
-              {deleting ? "Eliminando..." : "Eliminar definitivamente"}
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setConfirming(false);
-                setPassword("");
-                setError(null);
-              }}
-              disabled={deleting}
-            >
-              Cancelar
-            </Button>
+      {/* No height or gap of its own while closed; the padding carries the gap. */}
+      <div className="mb-0">
+        <Collapse open={confirming} className="pb-4">
+          <div className="space-y-3 rounded-lg border border-destructive/40 p-4">
+            <p>
+              Se borrarán de forma <strong>inmediata e irreversible</strong> tu cuenta, tus
+              importaciones, operaciones, cálculos fiscales y listas de seguimiento. Descarga antes tus datos si
+              quieres conservarlos.
+            </p>
+            <Input
+              type="password"
+              placeholder="Tu contraseña"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              className="max-w-xs"
+            />
+            <div className="flex gap-3">
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={handleDelete}
+                disabled={deleting || password.length === 0}
+              >
+                {deleting ? "Eliminando..." : "Eliminar definitivamente"}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setConfirming(false);
+                  setPassword("");
+                  setError(null);
+                }}
+                disabled={deleting}
+              >
+                Cancelar
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        </Collapse>
+      </div>
 
-      {error && <p className="text-destructive">{error}</p>}
+      {error && <p className="fv-fade text-destructive">{error}</p>}
 
       <p className="text-xs text-muted-foreground">
         <Link href="/legal/condiciones" className="underline underline-offset-2">Condiciones</Link>

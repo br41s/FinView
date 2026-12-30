@@ -140,8 +140,13 @@ function loadSecondary(
 /** The dashboard's year selection and everything it loads for that year. */
 export function useDashboardData() {
   const [year, setYear] = useState<number | null>(null);
-  const [core, setCore] = useState<CoreData | null>(null);
-  const [secondary, setSecondary] = useState<SecondaryData>(NO_SECONDARY);
+  // Stamped with the year it was loaded for: while another year loads, the page
+  // keeps this on screen and must label it with its own year, not the selected one.
+  const [core, setCore] = useState<{ year: number | null; data: CoreData } | null>(null);
+  const [secondary, setSecondary] = useState<{ year: number | null; data: SecondaryData }>({
+    year: null,
+    data: NO_SECONDARY,
+  });
   const [loading, setLoading] = useState(true);
   const [secondaryLoading, setSecondaryLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -157,15 +162,24 @@ export function useDashboardData() {
     const seq = ++loadSeq.current;
     const isCurrent = () => seq === loadSeq.current;
 
-    void loadSecondary(target, (part) => {
-      if (isCurrent()) setSecondary((prev) => ({ ...prev, ...part }));
-    }).then(() => {
-      if (isCurrent()) setSecondaryLoading(false);
-    });
+    // Another year's figures go out when this one's come in; the comparison covers
+    // every year, so it stays.
+    const merge = (part: Partial<SecondaryData>) =>
+      setSecondary(({ year: shown, data }) => ({
+        year: target,
+        data: {
+          ...(shown === target
+            ? data
+            : { ...NO_SECONDARY, yearlyComparison: data.yearlyComparison }),
+          ...part,
+        },
+      }));
 
-    loadCore(target)
+    const coreSettled = loadCore(target)
       .then((data) => {
-        if (isCurrent()) setCore(data);
+        if (!isCurrent()) return;
+        setCore({ year: target, data });
+        merge({});
       })
       .catch((e) => {
         console.error("Error loading data:", e);
@@ -177,31 +191,34 @@ export function useDashboardData() {
       .finally(() => {
         if (isCurrent()) setLoading(false);
       });
+
+    // Requested at once, shown after the core: until then the page still shows the
+    // previous year, and the two must not mix.
+    void loadSecondary(target, (part) => {
+      void coreSettled.then(() => {
+        if (isCurrent()) merge(part);
+      });
+    })
+      .then(() => coreSettled)
+      .then(() => {
+        if (isCurrent()) setSecondaryLoading(false);
+      });
   }, []);
 
-  function beginLoad(target: number | null) {
+  function beginLoad() {
     setLoading(true);
     setSecondaryLoading(true);
     setError(null);
-    if (target === null) {
-      // Year-only fiscal tables have nothing to show for "Todos los años".
-      setSecondary((prev) => ({
-        ...prev,
-        crossBrokerLots: [],
-        fifoAdjustments: [],
-        optionAssignments: [],
-      }));
-    }
   }
 
   function selectYear(target: number | null) {
     if (target === year) return;
-    beginLoad(target);
+    beginLoad();
     setYear(target);
   }
 
   function reload() {
-    beginLoad(year);
+    beginLoad();
     load(year);
   }
 
@@ -215,5 +232,15 @@ export function useDashboardData() {
     void api.portfolio.warmPrices();
   }, []);
 
-  return { year, selectYear, reload, core, secondary, loading, secondaryLoading, error };
+  return {
+    year,
+    selectYear,
+    reload,
+    core: core?.data ?? null,
+    coreYear: core?.year ?? null,
+    secondary: secondary.data,
+    loading,
+    secondaryLoading,
+    error,
+  };
 }

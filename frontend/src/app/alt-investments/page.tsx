@@ -45,6 +45,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
+import { Collapse } from "@/components/motion/Collapse";
 import { PageHeader } from "@/components/PageHeader";
 import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
 
@@ -74,6 +76,8 @@ const EMPTY_FORM: AltInvestmentInput = {
   notes: "",
 };
 
+const eurOrDash = (v: number | null) => (v === null ? "—" : formatEur(v));
+
 function fmtMultiple(v: number | null): string {
   return v === null ? "—" : `${v.toFixed(2)}x`;
 }
@@ -97,8 +101,8 @@ export default function AltInvestmentsPage() {
   const [sort, setSort] = useState<AltCatalogSort>("name");
   const [minSize, setMinSize] = useState("");
 
-  // `loading` starts true, so only the handlers that reload after a mutation
-  // need to raise it again before calling this.
+  // `loading` is the first load only. A reload after a save or a delete keeps what is
+  // on screen until the new figures land, and they count from the old ones.
   const load = useCallback(
     () =>
       Promise.all([api.altInvestments.list(), api.altInvestments.summary()])
@@ -212,7 +216,6 @@ export default function AltInvestmentsPage() {
         toast.success("Inversión actualizada");
       }
       setFormOpen(false);
-      setLoading(true);
       await load();
     } catch (e) {
       toast.error(`Error al guardar: ${e instanceof Error ? e.message : e}`);
@@ -226,7 +229,6 @@ export default function AltInvestmentsPage() {
     try {
       await api.altInvestments.delete(inv.id);
       toast.success("Inversión eliminada");
-      setLoading(true);
       await load();
     } catch (e) {
       toast.error(`Error al eliminar: ${e instanceof Error ? e.message : e}`);
@@ -296,7 +298,7 @@ export default function AltInvestmentsPage() {
         </div>
         {searchOpen &&
           (query.trim().length >= 2 || sort !== "name" || minSize !== "") && (
-            <div className="absolute z-20 mt-1 max-h-96 w-full overflow-auto rounded-md border bg-popover shadow-md">
+            <div className="fv-fade absolute z-20 mt-1 max-h-96 w-full overflow-auto rounded-md border bg-popover shadow-md">
               {results.length === 0 && !searching ? (
                 <div className="px-3 py-4 text-center text-sm text-muted-foreground">
                   Sin resultados. Puedes añadirlo manualmente con “Añadir”.
@@ -307,7 +309,7 @@ export default function AltInvestmentsPage() {
                     key={`${r.source}-${r.isin ?? r.name}`}
                     type="button"
                     onClick={() => openFromCatalog(r)}
-                    className="flex w-full items-start justify-between gap-3 border-b px-3 py-2 text-left last:border-b-0 hover:bg-accent"
+                    className="flex w-full items-start justify-between gap-3 border-b px-3 py-2 text-left transition-colors last:border-b-0 hover:bg-accent"
                   >
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium">{r.name}</div>
@@ -345,23 +347,23 @@ export default function AltInvestmentsPage() {
           ))}
         </div>
       ) : summary && summary.count > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="fv-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             icon={<Wallet className="h-4 w-4" />}
             label="Comprometido"
-            value={formatEur(summary.total_committed)}
+            value={<AnimatedNumber value={summary.total_committed} format={eurOrDash} />}
             sub={`Sin desembolsar: ${formatEur(summary.total_unfunded)}`}
           />
           <StatCard
             icon={<PiggyBank className="h-4 w-4" />}
             label="Desembolsado (called)"
-            value={formatEur(summary.total_called)}
+            value={<AnimatedNumber value={summary.total_called} format={eurOrDash} />}
             sub={`Distribuido: ${formatEur(summary.total_distributed)}`}
           />
           <StatCard
             icon={<Building2 className="h-4 w-4" />}
             label="NAV actual"
-            value={formatEur(summary.total_nav)}
+            value={<AnimatedNumber value={summary.total_nav} format={eurOrDash} />}
             sub={`Valor total: ${formatEur(summary.total_value)}`}
           />
           <StatCard
@@ -376,7 +378,7 @@ export default function AltInvestmentsPage() {
 
       {/* Allocation by type */}
       {!loading && summary && summary.by_type.length > 0 && (
-        <Card>
+        <Card className="fv-enter">
           <CardHeader>
             <CardTitle className="text-base">Asignación por tipo (NAV)</CardTitle>
           </CardHeader>
@@ -393,7 +395,7 @@ export default function AltInvestmentsPage() {
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full bg-primary"
+                    className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out motion-reduce:transition-none"
                     style={{ width: `${slice.pct}%` }}
                   />
                 </div>
@@ -403,135 +405,138 @@ export default function AltInvestmentsPage() {
         </Card>
       )}
 
-      {/* Inline add/edit form */}
-      {formOpen && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-base">
-              {editingId === null ? "Nueva inversión" : "Editar inversión"}
-            </CardTitle>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setFormOpen(false)}
-              aria-label="Cerrar"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Nombre *">
-              <Input
-                value={form.name}
-                onChange={(e) => setField("name", e.target.value)}
-                placeholder="p. ej. Fondo Buyout Europe III"
-              />
-            </Field>
-            <Field label="Tipo">
-              <NativeSelect
-                value={form.type}
-                onChange={(v) => setField("type", v as AltInvestmentType)}
-                options={TYPE_OPTIONS}
-              />
-            </Field>
-            <Field label="Estado">
-              <NativeSelect
-                value={form.status ?? "ACTIVE"}
-                onChange={(v) => setField("status", v as "ACTIVE" | "REALIZED")}
-                options={[
-                  ["ACTIVE", "Activa"],
-                  ["REALIZED", "Realizada"],
-                ]}
-              />
-            </Field>
-            <Field label="Gestora / Banco">
-              <Input
-                value={form.manager ?? ""}
-                onChange={(e) => setField("manager", e.target.value)}
-                placeholder="p. ej. Banca privada X"
-              />
-            </Field>
-            <Field label="ISIN">
-              <Input
-                value={form.isin ?? ""}
-                onChange={(e) =>
-                  setField("isin", e.target.value.toUpperCase().slice(0, 12) || null)
-                }
-                placeholder="ES0000000000"
-                className="font-mono"
-              />
-            </Field>
-            <Field label="Año (vintage)">
-              <Input
-                type="number"
-                value={form.vintage_year ?? ""}
-                onChange={(e) =>
-                  setField(
-                    "vintage_year",
-                    e.target.value ? Number(e.target.value) : null,
-                  )
-                }
-                placeholder="2023"
-              />
-            </Field>
-            <Field label="Geografía">
-              <Input
-                value={form.geography ?? ""}
-                onChange={(e) => setField("geography", e.target.value)}
-                placeholder="Europa, EE.UU., Global…"
-              />
-            </Field>
-            <Field label="Divisa">
-              <Input
-                value={form.currency ?? "EUR"}
-                onChange={(e) =>
-                  setField("currency", e.target.value.toUpperCase().slice(0, 3))
-                }
-                placeholder="EUR"
-              />
-            </Field>
-            <Field label="Capital comprometido">
-              <NumberInput
-                value={form.committed_capital ?? 0}
-                onChange={(v) => setField("committed_capital", v)}
-              />
-            </Field>
-            <Field label="Capital desembolsado (called)">
-              <NumberInput
-                value={form.called_capital ?? 0}
-                onChange={(v) => setField("called_capital", v)}
-              />
-            </Field>
-            <Field label="Distribuido">
-              <NumberInput
-                value={form.distributed_capital ?? 0}
-                onChange={(v) => setField("distributed_capital", v)}
-              />
-            </Field>
-            <Field label="NAV actual">
-              <NumberInput
-                value={form.current_nav ?? 0}
-                onChange={(v) => setField("current_nav", v)}
-              />
-            </Field>
-            <Field label="Notas">
-              <Input
-                value={form.notes ?? ""}
-                onChange={(e) => setField("notes", e.target.value)}
-                placeholder="Opcional"
-              />
-            </Field>
-            <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
-              <Button onClick={handleSave} disabled={saving}>
-                {saving ? "Guardando…" : "Guardar"}
+      {/* Inline add/edit form. The wrapper has no height or gap of its own while closed;
+          the padding leaves room for the card's outline, which the collapse would clip. */}
+      <div className="-mx-px mb-0">
+        <Collapse open={formOpen} className="px-px pt-px pb-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-base">
+                {editingId === null ? "Nueva inversión" : "Editar inversión"}
+              </CardTitle>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setFormOpen(false)}
+                aria-label="Cerrar"
+              >
+                <X className="h-4 w-4" />
               </Button>
-              <Button variant="outline" onClick={() => setFormOpen(false)}>
-                Cancelar
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+            </CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field label="Nombre *">
+                <Input
+                  value={form.name}
+                  onChange={(e) => setField("name", e.target.value)}
+                  placeholder="p. ej. Fondo Buyout Europe III"
+                />
+              </Field>
+              <Field label="Tipo">
+                <NativeSelect
+                  value={form.type}
+                  onChange={(v) => setField("type", v as AltInvestmentType)}
+                  options={TYPE_OPTIONS}
+                />
+              </Field>
+              <Field label="Estado">
+                <NativeSelect
+                  value={form.status ?? "ACTIVE"}
+                  onChange={(v) => setField("status", v as "ACTIVE" | "REALIZED")}
+                  options={[
+                    ["ACTIVE", "Activa"],
+                    ["REALIZED", "Realizada"],
+                  ]}
+                />
+              </Field>
+              <Field label="Gestora / Banco">
+                <Input
+                  value={form.manager ?? ""}
+                  onChange={(e) => setField("manager", e.target.value)}
+                  placeholder="p. ej. Banca privada X"
+                />
+              </Field>
+              <Field label="ISIN">
+                <Input
+                  value={form.isin ?? ""}
+                  onChange={(e) =>
+                    setField("isin", e.target.value.toUpperCase().slice(0, 12) || null)
+                  }
+                  placeholder="ES0000000000"
+                  className="font-mono"
+                />
+              </Field>
+              <Field label="Año (vintage)">
+                <Input
+                  type="number"
+                  value={form.vintage_year ?? ""}
+                  onChange={(e) =>
+                    setField(
+                      "vintage_year",
+                      e.target.value ? Number(e.target.value) : null,
+                    )
+                  }
+                  placeholder="2023"
+                />
+              </Field>
+              <Field label="Geografía">
+                <Input
+                  value={form.geography ?? ""}
+                  onChange={(e) => setField("geography", e.target.value)}
+                  placeholder="Europa, EE.UU., Global…"
+                />
+              </Field>
+              <Field label="Divisa">
+                <Input
+                  value={form.currency ?? "EUR"}
+                  onChange={(e) =>
+                    setField("currency", e.target.value.toUpperCase().slice(0, 3))
+                  }
+                  placeholder="EUR"
+                />
+              </Field>
+              <Field label="Capital comprometido">
+                <NumberInput
+                  value={form.committed_capital ?? 0}
+                  onChange={(v) => setField("committed_capital", v)}
+                />
+              </Field>
+              <Field label="Capital desembolsado (called)">
+                <NumberInput
+                  value={form.called_capital ?? 0}
+                  onChange={(v) => setField("called_capital", v)}
+                />
+              </Field>
+              <Field label="Distribuido">
+                <NumberInput
+                  value={form.distributed_capital ?? 0}
+                  onChange={(v) => setField("distributed_capital", v)}
+                />
+              </Field>
+              <Field label="NAV actual">
+                <NumberInput
+                  value={form.current_nav ?? 0}
+                  onChange={(v) => setField("current_nav", v)}
+                />
+              </Field>
+              <Field label="Notas">
+                <Input
+                  value={form.notes ?? ""}
+                  onChange={(e) => setField("notes", e.target.value)}
+                  placeholder="Opcional"
+                />
+              </Field>
+              <div className="flex items-end gap-2 sm:col-span-2 lg:col-span-3">
+                <Button onClick={handleSave} disabled={saving}>
+                  {saving ? "Guardando…" : "Guardar"}
+                </Button>
+                <Button variant="outline" onClick={() => setFormOpen(false)}>
+                  Cancelar
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </Collapse>
+      </div>
 
       {/* Positions table */}
       <Card>
@@ -542,7 +547,7 @@ export default function AltInvestmentsPage() {
           {loading ? (
             <Skeleton className="h-40" />
           ) : items.length === 0 ? (
-            <div className="py-10 text-center text-muted-foreground">
+            <div className="fv-enter py-10 text-center text-muted-foreground">
               <Landmark className="mx-auto mb-3 h-10 w-10 opacity-40" />
               <p>No hay inversiones alternativas todavía.</p>
               <Button variant="outline" size="sm" className="mt-4" onClick={openCreate}>
@@ -552,7 +557,7 @@ export default function AltInvestmentsPage() {
           ) : (
             <>
               {/* Mobile */}
-              <div className="divide-y sm:hidden">
+              <div className="fv-stagger divide-y sm:hidden">
                 {items.map((inv) => (
                   <div key={inv.id} className="flex flex-col gap-2 p-3">
                     <div className="flex items-start justify-between gap-2">
@@ -630,7 +635,7 @@ export default function AltInvestmentsPage() {
                     <TableHead className="w-[90px]" />
                   </TableRow>
                 </TableHeader>
-                <TableBody>
+                <TableBody className="fv-stagger">
                   {items.map((inv) => (
                     <TableRow key={inv.id}>
                       <TableCell>
@@ -705,7 +710,7 @@ function StatCard({
 }: {
   icon: React.ReactNode;
   label: string;
-  value: string;
+  value: React.ReactNode;
   sub?: string;
   sensitive?: boolean;
 }) {

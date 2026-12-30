@@ -205,7 +205,7 @@ export function PriceChart({
   }, [rebuildKey]);
 
   return (
-    <div className="relative w-full" style={{ height }}>
+    <div className="fv-fade relative w-full" style={{ height }}>
       <div ref={containerRef} className="h-full w-full" />
       <div className="absolute left-1 top-1 z-10 flex flex-col gap-0.5">
         <button

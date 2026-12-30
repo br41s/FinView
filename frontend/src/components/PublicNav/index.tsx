@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { Collapse } from '@/components/motion/Collapse';
+import { SharedElement } from '@/components/motion/PageTransition';
 import styles from './index.module.css';
 
 function LogoMark() {
@@ -15,22 +17,26 @@ function LogoMark() {
   );
 }
 
-function MenuIcon() {
+// One icon whose strokes turn from three lines into a cross.
+function MenuIcon({ open }: Readonly<{ open: boolean }>) {
   return (
-    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-      <path d="M3 6h16M3 11h16M3 16h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+    <svg
+      className={styles.menuIcon}
+      data-open={open}
+      width="22"
+      height="22"
+      viewBox="0 0 22 22"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path d="M3 6h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+      <path d="M3 11h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
+      <path d="M3 16h16" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
     </svg>
   );
 }
 
-function CloseIcon() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-      <path d="M5 5l12 12M17 5L5 17" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/>
-    </svg>
-  );
-}
-
+// "Panel" crosses into the signed-in app: a full page load, as before.
 const NAV_LINKS = [
   { label: 'Panel', href: '/dashboard' },
   { label: 'Funcionalidades', href: '/features' },
@@ -43,59 +49,70 @@ export function PublicNav() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className={styles.header}>
-      <nav className={styles.nav}>
-        <Link href="/" className={styles.brand}>
-          <LogoMark />
-          finview
-        </Link>
+    <SharedElement name="fv-public-nav">
+      <header className={styles.header}>
+        <nav className={styles.nav}>
+          <Link href="/" className={styles.brand}>
+            <LogoMark />
+            finview
+          </Link>
 
-        {/* Desktop links */}
-        <div className={styles.links}>
-          {NAV_LINKS.map(({ label, href }) => (
-            <a
-              key={href}
-              href={href}
-              className={`${styles.link} ${pathname === href ? styles.linkActive : ''}`}
-            >
-              {label}
-            </a>
-          ))}
-        </div>
+          {/* Desktop links */}
+          <div className={styles.links}>
+            {NAV_LINKS.map(({ label, href }) => {
+              const active = pathname === href;
+              const className = `${styles.link} ${active ? styles.linkActive : ''}`;
+              const content = (
+                <>
+                  {label}
+                  {active && (
+                    <SharedElement name="fv-public-nav-active">
+                      <span className={styles.activeBar} />
+                    </SharedElement>
+                  )}
+                </>
+              );
+              return href === '/dashboard' ? (
+                <a key={href} href={href} className={className}>{content}</a>
+              ) : (
+                <Link key={href} href={href} className={className}>{content}</Link>
+              );
+            })}
+          </div>
 
-        <div className={styles.actions}>
-          <a href="/login" className={styles.signIn}>acceder</a>
-          <a href="/dashboard" className={styles.cta}>Ir a tu panel</a>
-        </div>
+          <div className={styles.actions}>
+            <Link href="/login" className={styles.signIn}>acceder</Link>
+            <a href="/dashboard" className={styles.cta}>Ir a tu panel</a>
+          </div>
 
-        {/* Mobile hamburger */}
-        <button
-          className={styles.hamburger}
-          onClick={() => setOpen(o => !o)}
-          aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
-          aria-expanded={open}
-        >
-          {open ? <CloseIcon /> : <MenuIcon />}
-        </button>
-      </nav>
+          {/* Mobile hamburger */}
+          <button
+            className={styles.hamburger}
+            onClick={() => setOpen(o => !o)}
+            aria-label={open ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={open}
+          >
+            <MenuIcon open={open} />
+          </button>
+        </nav>
 
-      {/* Mobile dropdown */}
-      {open && (
-        <div className={styles.mobileMenu} onClick={() => setOpen(false)}>
-          {NAV_LINKS.map(({ label, href }) => (
-            <a
-              key={href}
-              href={href}
-              className={`${styles.mobileLink} ${pathname === href ? styles.mobileLinkActive : ''}`}
-            >
-              {label}
-            </a>
-          ))}
-          <div className={styles.mobileDivider} />
-          <a href="/login" className={styles.mobileSignIn}>acceder</a>
-          <a href="/dashboard" className={styles.mobileCta}>Ir a tu panel →</a>
-        </div>
-      )}
-    </header>
+        {/* Mobile dropdown */}
+        <Collapse open={open}>
+          <div className={styles.mobileMenu} onClick={() => setOpen(false)}>
+            {NAV_LINKS.map(({ label, href }) => {
+              const className = `${styles.mobileLink} ${pathname === href ? styles.mobileLinkActive : ''}`;
+              return href === '/dashboard' ? (
+                <a key={href} href={href} className={className}>{label}</a>
+              ) : (
+                <Link key={href} href={href} className={className}>{label}</Link>
+              );
+            })}
+            <div className={styles.mobileDivider} />
+            <Link href="/login" className={styles.mobileSignIn}>acceder</Link>
+            <a href="/dashboard" className={styles.mobileCta}>Ir a tu panel →</a>
+          </div>
+        </Collapse>
+      </header>
+    </SharedElement>
   );
 }

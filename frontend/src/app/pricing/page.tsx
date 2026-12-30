@@ -1,9 +1,11 @@
 'use client';
 
+import Link from 'next/link';
 import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { PublicNav } from '@/components/PublicNav';
 import { PublicFooter } from '@/components/PublicFooter';
+import { Collapse } from '@/components/motion/Collapse';
 import { api } from '@/lib/api';
 import { LEGAL } from '@/lib/legal';
 import styles from './pricing.module.css';
@@ -158,7 +160,7 @@ function PricingContent() {
         <p className={styles.lead} style={{ fontSize: 14 }}>
           Hoy FinView es gratuito: los planes Pro y Unlimited todavía no están a la venta y no te
           pediremos ningún medio de pago. El uso se rige por las{' '}
-          <a href="/legal/condiciones" className={styles.footerCtaLink}>Condiciones de uso</a>.
+          <Link href="/legal/condiciones" className={styles.footerCtaLink}>Condiciones de uso</Link>.
         </p>
       </section>
 
@@ -221,12 +223,15 @@ function PricingContent() {
                 <button
                   type="button"
                   onClick={() => setOpenFaq(openFaq === i ? null : i)}
+                  aria-expanded={openFaq === i}
                   className={styles.faqBtn}
                 >
                   {q}
                   <span className={`${styles.faqToggle}${openFaq === i ? ` ${styles.faqToggleOpen}` : ''}`}>+</span>
                 </button>
-                {openFaq === i && <p className={styles.faqAnswer}>{a}</p>}
+                <Collapse open={openFaq === i}>
+                  <p className={styles.faqAnswer}>{a}</p>
+                </Collapse>
               </div>
             ))}
           </div>
@@ -239,7 +244,7 @@ function PricingContent() {
           ¿Tienes dudas? Escríbenos a{' '}
           <a href={`mailto:${LEGAL.email}`} className={styles.footerCtaLink}>{LEGAL.email}</a>
         </p>
-        <a href="/register" className={styles.ctaPrimary}>Empezar gratis →</a>
+        <Link href="/register" className={styles.ctaPrimary}>Empezar gratis →</Link>
       </section>
 
       <PublicFooter />

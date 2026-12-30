@@ -18,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Collapse } from "@/components/motion/Collapse";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -146,7 +147,10 @@ export function IBKRConnection({ onSynced }: { onSynced: () => void }) {
   const showForm = !conn.connected || editing;
   const gaps = gapLines(progress?.gaps ?? conn.gaps);
 
+  // The answer lands after the upload box is drawn: the card opens by height so
+  // that box slides down. The padding keeps the card's ring inside the clip.
   return (
+    <Collapse open className="p-px">
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
@@ -276,7 +280,7 @@ export function IBKRConnection({ onSynced }: { onSynced: () => void }) {
         )}
 
         {busy && !progress && (
-          <p className="text-muted-foreground">Conectando con IBKR…</p>
+          <p className="fv-fade text-muted-foreground">Conectando con IBKR…</p>
         )}
         {progress && (
           <p className={progress.state === "error" ? "text-destructive" : "text-muted-foreground"}>
@@ -285,9 +289,9 @@ export function IBKRConnection({ onSynced }: { onSynced: () => void }) {
           </p>
         )}
         {!progress && conn.last_error && <p className="text-destructive">{conn.last_error}</p>}
-        {error && <p className="text-destructive">{error}</p>}
+        {error && <p className="fv-fade text-destructive">{error}</p>}
         {gaps.length > 0 && (
-          <div className="rounded-md border border-border p-3">
+          <div className="fv-enter rounded-md border border-border p-3">
             <p className="mb-1 font-medium">No se pudo importar:</p>
             <ul className="list-disc space-y-0.5 pl-5 text-muted-foreground">
               {gaps.map((line) => (
@@ -298,5 +302,6 @@ export function IBKRConnection({ onSynced }: { onSynced: () => void }) {
         )}
       </CardContent>
     </Card>
+    </Collapse>
   );
 }

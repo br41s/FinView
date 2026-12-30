@@ -8,6 +8,7 @@ import type {
   OptionAssignment,
 } from "@/lib/types";
 import { formatEur, plColor } from "@/lib/format";
+import { Collapse } from "@/components/motion/Collapse";
 
 function CrossBrokerSection({
   lots,
@@ -25,16 +26,21 @@ function CrossBrokerSection({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="w-full px-4 py-3 flex items-center justify-between text-sm font-medium text-amber-300 hover:bg-amber-950/30 rounded-lg"
+        aria-expanded={open}
+        className="w-full px-4 py-3 flex items-center justify-between text-sm font-medium text-amber-300 transition-colors hover:bg-amber-950/30 rounded-lg"
       >
         <span>
           ⚠ FIFO Cruzado — {lots.length} lotes, {adjustments.length} ajuste(s)
         </span>
-        <span className="text-xs">{open ? "▼" : "▶"}</span>
+        <span
+          aria-hidden="true"
+          className={`text-xs transition-transform duration-(--fv-dur) motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+        >
+          ▶
+        </span>
       </button>
 
-      {open && (
-        <div className="px-4 pb-4 space-y-4">
+      <Collapse open={open} className="px-4 pb-4 space-y-4">
           {adjustments.length > 0 && (
             <div className="space-y-2">
               <h4 className="text-xs font-medium text-amber-400">
@@ -183,8 +189,7 @@ function CrossBrokerSection({
               </div>
             </div>
           )}
-        </div>
-      )}
+      </Collapse>
     </div>
   );
 }
@@ -202,16 +207,21 @@ function AssignmentsSection({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="w-full px-4 py-3 flex items-center justify-between text-sm font-medium text-blue-300 hover:bg-blue-950/30 rounded-lg"
+        aria-expanded={open}
+        className="w-full px-4 py-3 flex items-center justify-between text-sm font-medium text-blue-300 transition-colors hover:bg-blue-950/30 rounded-lg"
       >
         <span>
           ℹ Asignaciones de opciones — {assignments.length} detectada(s)
         </span>
-        <span className="text-xs">{open ? "▼" : "▶"}</span>
+        <span
+          aria-hidden="true"
+          className={`text-xs transition-transform duration-(--fv-dur) motion-reduce:transition-none ${open ? "rotate-90" : ""}`}
+        >
+          ▶
+        </span>
       </button>
 
-      {open && (
-        <div className="px-4 pb-4 space-y-2">
+      <Collapse open={open} className="px-4 pb-4 space-y-2">
           <p className="text-xs text-blue-400/80 mb-3">
             Las primas de opciones asignadas están integradas en el coste de
             adquisición de las acciones por IBKR. No generan ganancia/pérdida
@@ -251,8 +261,7 @@ function AssignmentsSection({
               </div>
             </div>
           ))}
-        </div>
-      )}
+      </Collapse>
     </div>
   );
 }
@@ -291,7 +300,7 @@ export function CapitalGainsTable({
           {gains.map((g) => (
             <tr
               key={g.id}
-              className="border-b border-border/50 hover:bg-muted/30"
+              className="border-b border-border/50 transition-colors hover:bg-muted/30"
             >
               <td className="py-2 text-foreground">{g.name}</td>
               <td className="py-2 font-mono text-xs text-muted-foreground hidden lg:table-cell">

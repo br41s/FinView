@@ -205,6 +205,7 @@ export default function OptionsPage() {
 
       {/* Stats cards */}
       <OptionsStatsCards
+        loading={loadingOptions}
         positionsCount={positions.length}
         watchlistCount={watchlist.length}
         agentStatus={agentStatus}

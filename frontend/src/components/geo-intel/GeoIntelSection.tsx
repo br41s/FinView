@@ -243,7 +243,7 @@ export function GeoIntelSection() {
                 {health.tone === "ok" ? "●" : "▲"} {health.message}
               </span>
             )}
-            {runOutcome && <span className="text-muted-foreground">{runOutcome}</span>}
+            {runOutcome && <span className="fv-fade text-muted-foreground">{runOutcome}</span>}
             {regimeBadge && (
               <span
                 className="rounded border px-1.5 py-0.5"

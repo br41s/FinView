@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatEur } from "@/lib/format";
 import type {
@@ -70,13 +71,22 @@ export function DeclaracionView({ fiscalYear }: { fiscalYear: number }) {
   }
 
   if (loading || !profile || !estimate) {
-    return <p className="text-muted-foreground text-sm">Cargando estimación…</p>;
+    return (
+      <div className="grid gap-6 lg:grid-cols-[1fr_380px]" role="status">
+        <span className="sr-only">Cargando estimación…</span>
+        <div className="space-y-6">
+          <Skeleton className="h-[420px] rounded-xl" />
+          <Skeleton className="h-32 rounded-xl" />
+        </div>
+        <Skeleton className="h-[420px] rounded-xl" />
+      </div>
+    );
   }
 
   const ratesMismatch = estimate.rates_year_used !== fiscalYear;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1fr_380px]">
+    <div className="fv-fade grid gap-6 lg:grid-cols-[1fr_380px]">
       {/* Left: questionnaire */}
       <div className="space-y-6">
         <Card>
@@ -379,7 +389,7 @@ function ManualIncomeCard({
                   )}
                   <button
                     onClick={() => remove(m.id)}
-                    className="opacity-60 hover:opacity-100"
+                    className="opacity-60 transition-opacity hover:opacity-100"
                     aria-label="Eliminar"
                   >
                     ×

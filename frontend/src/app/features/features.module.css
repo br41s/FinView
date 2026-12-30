@@ -471,3 +471,52 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+/* ── Motion ── */
+.ctaPrimary {
+  transition: opacity 150ms ease, transform 120ms ease;
+}
+
+.ctaPrimary:hover {
+  opacity: 0.9;
+}
+
+.ctaPrimary:active {
+  transform: scale(0.98);
+}
+
+.ctaSecondary {
+  transition: color 150ms ease;
+}
+
+.ctaSecondary:hover {
+  color: var(--fv-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctaPrimary,
+  .ctaSecondary {
+    transition: none;
+  }
+}
+
+/* Sections arrive as they are scrolled to. Pure CSS and opt-in: without
+   support, without motion, in print or to a crawler, everything is just there. */
+@keyframes reveal {
+  from { opacity: 0.3; transform: translateY(8px); }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .featuresBg .h2,
+    .featureCard,
+    .stepsHeader,
+    .stepItem,
+    .brokersInner,
+    .ctaSection {
+      animation: reveal linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0px entry 140px;
+    }
+  }
+}

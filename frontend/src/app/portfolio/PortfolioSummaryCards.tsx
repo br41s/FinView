@@ -7,6 +7,7 @@ import {
   BarChart3,
 } from "lucide-react";
 
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { fmt } from "@/lib/format";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingDots } from "@/components/loading-dots";
@@ -34,9 +35,12 @@ export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryC
       ? "text-emerald-600"
       : "text-red-600";
   const PlIcon = plPositive ? ArrowUpRight : ArrowDownRight;
+  // The sign is read from the figure on screen.
+  const signed = (v: number | null, unit: string) =>
+    `${v !== null && v >= 0 ? "+" : ""}${fmt(v)}${unit}`;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="fv-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Card>
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle className="text-sm font-medium">
@@ -46,9 +50,17 @@ export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryC
         </CardHeader>
         <CardContent>
           {settled || valueKnown ? (
-            <>
+            <div className="fv-fade">
               <div className="text-2xl font-bold fv-sensitive">
-                {summary.total_market_value != null ? `${fmt(summary.total_market_value)} €` : "—"}
+                {summary.total_market_value != null ? (
+                  <AnimatedNumber
+                    value={summary.total_market_value}
+                    flash
+                    format={(v) => `${fmt(v)} €`}
+                  />
+                ) : (
+                  "—"
+                )}
               </div>
               <p className="text-xs text-muted-foreground">
                 {summary.valuation_complete ? (
@@ -57,7 +69,7 @@ export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryC
                   "Valoración incompleta"
                 )}
               </p>
-            </>
+            </div>
           ) : (
             <LoadingDots text="" />
           )}
@@ -77,20 +89,31 @@ export function PortfolioSummaryCards({ summary, priceState }: PortfolioSummaryC
         </CardHeader>
         <CardContent>
           {settled || plKnown ? (
-            <>
+            <div className="fv-fade">
               <div className={`text-2xl font-bold fv-sensitive ${plColor}`}>
-                {plKnown && plPositive ? "+" : ""}
-                {plKnown ? `${fmt(summary.unrealized_pl)} €` : "—"}
+                {plKnown ? (
+                  <AnimatedNumber
+                    value={summary.unrealized_pl}
+                    flash
+                    format={(v) => signed(v, " €")}
+                  />
+                ) : (
+                  "—"
+                )}
               </div>
               <p className={`text-xs ${plColor}`}>
-                {plKnown && plPositive ? "+" : ""}
-                {plKnown
-                  ? `${fmt(summary.unrealized_pl_pct)}%`
-                  : !summary.cost_basis_complete
-                    ? "Coste incompleto"
-                    : "Valoración incompleta"}
+                {plKnown ? (
+                  <AnimatedNumber
+                    value={summary.unrealized_pl_pct}
+                    format={(v) => signed(v, "%")}
+                  />
+                ) : !summary.cost_basis_complete ? (
+                  "Coste incompleto"
+                ) : (
+                  "Valoración incompleta"
+                )}
               </p>
-            </>
+            </div>
           ) : (
             <LoadingDots text="" />
           )}

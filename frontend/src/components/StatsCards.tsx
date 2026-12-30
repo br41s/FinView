@@ -4,6 +4,12 @@ import { useState, useRef, useEffect } from "react";
 import type { DashboardStats, WithholdingsByCountry } from "@/lib/types";
 import { fmt, formatEur, plColor } from "@/lib/format";
 import { Card, CardContent } from "@/components/ui/card";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
+import { usePresence } from "@/components/motion/usePresence";
+
+const POPOVER_MS = 120;
+const eur = (v: number | null) => (v === null ? "—" : formatEur(v));
+const count = (v: number | null) => fmt(v, 0);
 
 const FISCAL_NOTES: Record<string, string> = {
   "Estados Unidos de América": "CDI 15%. Deducible al 100% en casilla 588.",
@@ -22,11 +28,13 @@ const FISCAL_NOTES: Record<string, string> = {
 function StatCard({
   label,
   value,
+  format = eur,
   className,
   sensitive = true,
 }: {
   readonly label: string;
-  readonly value: string;
+  readonly value: number;
+  readonly format?: (value: number | null) => string;
   readonly className?: string;
   readonly sensitive?: boolean;
 }) {
@@ -39,7 +47,8 @@ function StatCard({
         <p
           className={`text-xl font-semibold ${sensitive ? "fv-sensitive" : ""} ${className ?? ""}`}
         >
-          {value}
+          {/* Another year: the figure counts across instead of jumping. */}
+          <AnimatedNumber value={value} format={format} />
         </p>
       </CardContent>
     </Card>
@@ -52,6 +61,7 @@ function ForeignWithholdingsCard({
   readonly withholdings: readonly WithholdingsByCountry[];
 }) {
   const [open, setOpen] = useState(false);
+  const present = usePresence(open, POPOVER_MS);
   const ref = useRef<HTMLDivElement>(null);
 
   const foreign = withholdings.filter((w) => w.country !== "España");
@@ -71,19 +81,21 @@ function ForeignWithholdingsCard({
   }, [open]);
 
   return (
-    <Card ref={ref} className="relative">
+    // The detail hangs below the card: it must not be clipped by it.
+    <Card ref={ref} className="relative overflow-visible">
       <CardContent className="p-5">
         <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
           Retenciones en origen
         </p>
         <p className="text-xl font-semibold text-amber-400 fv-sensitive">
-          {formatEur(total)}
+          <AnimatedNumber value={total} format={eur} />
         </p>
         {foreign.length > 0 && (
           <>
             <button
               onClick={() => setOpen(!open)}
-              className="text-xs text-primary mt-1.5 hover:text-primary/80 flex items-center gap-1"
+              aria-expanded={open}
+              className="text-xs text-primary mt-1.5 transition-colors hover:text-primary/80 flex items-center gap-1"
             >
               {open ? "Ocultar" : "Ver detalle"}
               <span
@@ -92,8 +104,13 @@ function ForeignWithholdingsCard({
                 ▾
               </span>
             </button>
-            {open && (
-              <div className="absolute top-full left-0 mt-1 w-80 bg-popover border border-border rounded-lg p-3 z-50 shadow-xl max-h-64 overflow-y-auto">
+            {present && (
+              <div
+                inert={!open}
+                className={`absolute top-full right-0 lg:right-auto lg:left-0 mt-1 w-80 max-w-[calc(100vw-1.5rem)] bg-popover border border-border rounded-lg p-3 z-50 shadow-xl max-h-64 overflow-y-auto transition-opacity duration-(--fv-dur-fast) motion-reduce:transition-none ${
+                  open ? "fv-fade" : "opacity-0"
+                }`}
+              >
                 {foreign.map((w) => {
                   const note =
                     FISCAL_NOTES[w.country] ??
@@ -146,16 +163,17 @@ export function StatsCards({
       <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
         <StatCard
           label="Transacciones"
-          value={fmt(stats.total_transactions, 0)}
+          value={stats.total_transactions}
+          format={count}
           sensitive={false}
         />
         <StatCard
           label="Dividendos brutos"
-          value={formatEur(stats.total_dividends_eur)}
+          value={Number.parseFloat(stats.total_dividends_eur)}
         />
         <StatCard
           label="P&L neto"
-          value={formatEur(stats.net_pl_eur)}
+          value={Number.parseFloat(stats.net_pl_eur)}
           className={plColor(stats.net_pl_eur)}
         />
       </div>
@@ -166,31 +184,32 @@ export function StatsCards({
     <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4">
       <StatCard
         label="Transacciones"
-        value={fmt(stats.total_transactions, 0)}
+        value={stats.total_transactions}
+        format={count}
       />
       <StatCard
         label="Dividendos brutos"
-        value={formatEur(stats.total_dividends_eur)}
+        value={Number.parseFloat(stats.total_dividends_eur)}
       />
       <StatCard
         label="Retención ES (19%)"
-        value={formatEur(spanishTotal)}
+        value={spanishTotal}
         className="text-orange-400"
       />
       <ForeignWithholdingsCard withholdings={withholdings} />
       <StatCard
         label="Ganancias"
-        value={formatEur(stats.total_gains_eur)}
+        value={Number.parseFloat(stats.total_gains_eur)}
         className="text-green-400"
       />
       <StatCard
         label="Pérdidas"
-        value={formatEur(stats.total_losses_eur)}
+        value={Number.parseFloat(stats.total_losses_eur)}
         className="text-red-400"
       />
       <StatCard
         label="P&L neto"
-        value={formatEur(stats.net_pl_eur)}
+        value={Number.parseFloat(stats.net_pl_eur)}
         className={plColor(stats.net_pl_eur)}
       />
     </div>

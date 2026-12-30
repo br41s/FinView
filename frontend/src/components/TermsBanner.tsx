@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { bestEffort } from "@/lib/bestEffort";
 import { NOT_ADVICE } from "@/lib/legal";
 import { Button } from "@/components/ui/button";
+import { Collapse } from "@/components/motion/Collapse";
 
 /**
  * Asks a signed-in user to accept the current terms and privacy policy.
@@ -28,8 +29,6 @@ export function TermsBanner() {
       .catch(bestEffort("terms acceptance check"));
   }, []);
 
-  if (!pending) return null;
-
   async function accept() {
     setSaving(true);
     try {
@@ -42,8 +41,11 @@ export function TermsBanner() {
     }
   }
 
+  // The check answers after the page is drawn: the banner opens and closes by
+  // height, so what is below it slides instead of jumping.
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm">
+    <Collapse open={pending} className="pb-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-4 text-sm">
       <p>
         Hemos actualizado las{" "}
         <Link href="/legal/condiciones" className="underline underline-offset-2">
@@ -59,5 +61,6 @@ export function TermsBanner() {
         {saving ? "Guardando..." : "Aceptar"}
       </Button>
     </div>
+    </Collapse>
   );
 }

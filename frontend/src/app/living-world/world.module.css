@@ -31,6 +31,15 @@
 .host {
   position: absolute;
   inset: 0;
+  animation: lw-fade 400ms ease-out backwards;
+}
+
+/* Arrivals. They fill `backwards` only, so nothing keeps a transform once it is in place. */
+@keyframes lw-fade {
+  from { opacity: 0; }
+}
+@keyframes lw-panel-enter {
+  from { opacity: 0; transform: translateY(8px); }
 }
 
 /* Everything on top of the scene lets the pointer through except the controls themselves. */
@@ -49,6 +58,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  animation: lw-fade 300ms ease-out backwards;
 }
 .mid {
   display: grid;
@@ -246,6 +256,7 @@
   pointer-events: none;
 }
 .results {
+  animation: lw-fade 140ms ease-out backwards;
   position: absolute;
   top: 46px;
   left: 0;
@@ -328,6 +339,10 @@
   pointer-events: auto;
 }
 
+.panel,
+.inspector {
+  animation: lw-panel-enter 220ms cubic-bezier(.2,.8,.2,1) backwards;
+}
 .panel {
   display: flex;
   flex-direction: column;
@@ -547,6 +562,12 @@
   padding: 24px 28px;
   max-width: 420px;
 }
+/* The scene is ready: its «building» notice fades off instead of vanishing. */
+.centerLeaving {
+  opacity: 0;
+  transition: opacity 300ms ease;
+  pointer-events: none;
+}
 
 .srOnly {
   position: absolute;
@@ -555,6 +576,15 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* After the rules above: `all: unset` on those would take it away again. */
+.brand a,
+.btn,
+.chip,
+.result,
+.feedRow {
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
 @media (max-width: 760px) {

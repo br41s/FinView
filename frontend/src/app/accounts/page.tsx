@@ -24,7 +24,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LoadingDots } from "@/components/loading-dots";
+import { Collapse } from "@/components/motion/Collapse";
 import { PageHeader } from "@/components/PageHeader";
 import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
 
@@ -129,14 +129,6 @@ function AccountsContent() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[60vh] items-center justify-center p-6">
-        <LoadingDots text="Cargando cuentas" />
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-6 p-6">
       <PageHeader
@@ -157,94 +149,113 @@ function AccountsContent() {
       />
 
       <div className="mx-auto max-w-4xl space-y-6">
-        {/* Create/Edit Form */}
-        {showForm && (
-          <Card>
-            <CardHeader>
-              <CardTitle>
-                {editingId ? "Editar cuenta" : "Nueva cuenta"}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="broker">Broker</Label>
-                    <select
-                      id="broker"
-                      aria-label="Broker"
-                      value={broker}
-                      onChange={(e) => setBroker(e.target.value)}
-                      disabled={!!editingId}
-                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                    >
-                      {BROKERS.map((b) => (
-                        <option key={b} value={b}>
-                          {b}
-                        </option>
-                      ))}
-                    </select>
+        {/* Create/Edit Form. The wrapper has no height or gap of its own while closed;
+            the padding leaves room for the card's outline, which the collapse would clip. */}
+        <div className="-mx-px mb-0">
+          <Collapse open={showForm} className="px-px pt-px pb-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {editingId ? "Editar cuenta" : "Nueva cuenta"}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="broker">Broker</Label>
+                      <select
+                        id="broker"
+                        aria-label="Broker"
+                        value={broker}
+                        onChange={(e) => setBroker(e.target.value)}
+                        disabled={!!editingId}
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                      >
+                        {BROKERS.map((b) => (
+                          <option key={b} value={b}>
+                            {b}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="account_id">ID de cuenta</Label>
+                      <Input
+                        id="account_id"
+                        value={accountId}
+                        onChange={(e) => setAccountId(e.target.value)}
+                        placeholder="U12345678"
+                        disabled={!!editingId}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="name">Nombre (opcional)</Label>
+                      <Input
+                        id="name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder="Mi cuenta principal"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="currency">Moneda</Label>
+                      <select
+                        id="currency"
+                        aria-label="Moneda"
+                        value={currency}
+                        onChange={(e) => setCurrency(e.target.value)}
+                        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {CURRENCIES.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="account_id">ID de cuenta</Label>
-                    <Input
-                      id="account_id"
-                      value={accountId}
-                      onChange={(e) => setAccountId(e.target.value)}
-                      placeholder="U12345678"
-                      disabled={!!editingId}
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Nombre (opcional)</Label>
-                    <Input
-                      id="name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Mi cuenta principal"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="currency">Moneda</Label>
-                    <select
-                      id="currency"
-                      aria-label="Moneda"
-                      value={currency}
-                      onChange={(e) => setCurrency(e.target.value)}
-                      className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {CURRENCIES.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
 
-                {error && <p className="text-sm text-red-600">{error}</p>}
+                  {error && <p className="text-sm text-red-600">{error}</p>}
 
-                <div className="flex gap-2">
-                  <Button type="submit" disabled={saving}>
-                    {saving
-                      ? "Guardando..."
-                      : editingId
-                        ? "Actualizar"
-                        : "Crear cuenta"}
-                  </Button>
-                  <Button type="button" variant="outline" onClick={resetForm}>
-                    Cancelar
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
-        )}
+                  <div className="flex gap-2">
+                    <Button type="submit" disabled={saving}>
+                      {saving
+                        ? "Guardando..."
+                        : editingId
+                          ? "Actualizar"
+                          : "Crear cuenta"}
+                    </Button>
+                    <Button type="button" variant="outline" onClick={resetForm}>
+                      Cancelar
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </Collapse>
+        </div>
 
         {/* Accounts List */}
-        {accounts.length === 0 ? (
-          <Card>
+        {loading ? (
+          <Card role="status" aria-label="Cargando cuentas">
+            <CardHeader>
+              <Skeleton className="h-5 w-36" />
+            </CardHeader>
+            <CardContent className="p-0">
+              <div className="divide-y border-t">
+                {[0, 1, 2].map((i) => (
+                  <div key={i} className="flex items-center justify-between gap-4 px-4 py-3">
+                    <Skeleton className="h-5 w-48 max-w-[60%]" />
+                    <Skeleton className="h-5 w-16" />
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        ) : accounts.length === 0 ? (
+          <Card className="fv-enter">
             <CardContent className="flex flex-col items-center justify-center py-12">
               <Building2 className="h-12 w-12 text-muted-foreground mb-4" />
               <CardTitle className="mb-2">Sin cuentas</CardTitle>
@@ -255,7 +266,7 @@ function AccountsContent() {
             </CardContent>
           </Card>
         ) : (
-          <Card>
+          <Card className="fv-enter">
             <CardHeader>
               <CardTitle>Tus cuentas ({accounts.length})</CardTitle>
             </CardHeader>

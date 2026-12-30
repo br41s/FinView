@@ -17,7 +17,7 @@ export function ImportView({ onChanged }: Readonly<{ onChanged: () => void }>) {
     <div className="max-w-3xl mx-auto space-y-6">
       <IBKRConnection onSynced={changed} />
       <FileUpload onImported={changed} />
-      <ImportedFilesList key={refreshKey} onDeleted={changed} />
+      <ImportedFilesList refreshKey={refreshKey} onDeleted={changed} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { Activity, AlertCircle, Bell, Globe, Target, Zap } from "lucide-react";
 
 import type { TechnicalSignal } from "@/lib/api";
@@ -9,11 +9,13 @@ import { fmt, fmtDateTime } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { LoadingDots } from "@/components/loading-dots";
+import { Collapse, CollapseRow } from "@/components/motion/Collapse";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TabsContent } from "@/components/ui/tabs";
 import { OpcionesTab } from "@/components/instrument/OpcionesTab";
 
+import { Arriving } from "./Arriving";
 import { AlignmentTag, BreakProbability, DirBadge, severityColor } from "./badges";
 import type { Alert, Unusual } from "./types";
 
@@ -107,15 +109,20 @@ interface PanelExpansionProps {
   geoTickers: ReadonlySet<string>;
 }
 
+interface PanelClassName {
+  className?: string;
+}
+
 export function AlertsPanel({
   alerts,
   onAckAlert,
   expandedTicker,
   onExpandedTickerChange,
   geoTickers,
-}: PanelExpansionProps & { alerts: Alert[]; onAckAlert: (id: number) => void }) {
+  className,
+}: PanelExpansionProps & PanelClassName & { alerts: Alert[]; onAckAlert: (id: number) => void }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardContent className="p-0">
         {alerts.length === 0 ? (
           <p className="p-4 text-center text-sm text-muted-foreground">Sin alertas aún</p>
@@ -127,7 +134,7 @@ export function AlertsPanel({
                 const tickerUp = a.ticker.toUpperCase();
                 const isAlertExpanded = expandedTicker === tickerUp;
                 return (
-                  <div key={a.id} className={`flex flex-col gap-1.5 p-3 ${a.acknowledged ? "opacity-50" : ""}`}>
+                  <div key={a.id} className={`flex flex-col gap-1.5 p-3 transition-opacity duration-300 ${a.acknowledged ? "opacity-50" : ""}`}>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{a.ticker}</span>
                       <Badge variant="outline" className="text-xs">{a.alert_type}</Badge>
@@ -149,11 +156,11 @@ export function AlertsPanel({
                         <Button variant="ghost" size="sm" className="h-7 shrink-0 text-xs" onClick={() => onAckAlert(a.id)}>Ack</Button>
                       )}
                     </div>
-                    {isAlertExpanded && (
+                    <Collapse open={isAlertExpanded}>
                       <div className="mt-2 border-t pt-2">
                         <OpcionesTab symbol={tickerUp} />
                       </div>
-                    )}
+                    </Collapse>
                   </div>
                 );
               })}
@@ -177,7 +184,7 @@ export function AlertsPanel({
                   const isAlertExpanded = expandedTicker === tickerUp;
                   return (
                     <Fragment key={a.id}>
-                      <TableRow className={a.acknowledged ? "opacity-50" : ""}>
+                      <TableRow className={`transition-[opacity,background-color] duration-200 ${a.acknowledged ? "opacity-50" : ""}`}>
                         <TableCell className="text-xs">{fmtDateTime(a.timestamp)}</TableCell>
                         <TableCell className="font-medium">{a.ticker}</TableCell>
                         <TableCell><Badge variant="outline">{a.alert_type}</Badge></TableCell>
@@ -195,13 +202,11 @@ export function AlertsPanel({
                           {!a.acknowledged && <Button variant="ghost" size="sm" onClick={() => onAckAlert(a.id)}>Ack</Button>}
                         </TableCell>
                       </TableRow>
-                      {isAlertExpanded && (
-                        <TableRow>
-                          <TableCell colSpan={7} className="bg-muted/30 p-4">
-                            <OpcionesTab symbol={tickerUp} />
-                          </TableCell>
-                        </TableRow>
-                      )}
+                      <CollapseRow open={isAlertExpanded} colSpan={7}>
+                        <div className="bg-muted/30 p-4">
+                          <OpcionesTab symbol={tickerUp} />
+                        </div>
+                      </CollapseRow>
                     </Fragment>
                   );
                 })}
@@ -214,9 +219,9 @@ export function AlertsPanel({
   );
 }
 
-export function UnusualPanel({ unusual }: { unusual: Unusual[] }) {
+export function UnusualPanel({ unusual, className }: PanelClassName & { unusual: Unusual[] }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardContent className="p-0">
         {unusual.length === 0 ? (
           <p className="p-4 text-center text-sm text-muted-foreground">Sin actividad inusual detectada</p>
@@ -287,9 +292,10 @@ export function TechnicalSignalsPanel({
   expandedTicker,
   onExpandedTickerChange,
   geoTickers,
-}: PanelExpansionProps & { signals: TechnicalSignal[] }) {
+  className,
+}: PanelExpansionProps & PanelClassName & { signals: TechnicalSignal[] }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardContent className="p-0">
         {signals.length === 0 ? (
           <p className="p-4 text-center text-sm text-muted-foreground">
@@ -332,11 +338,11 @@ export function TechnicalSignalsPanel({
                       geoTickers={geoTickers}
                       onExpandedTickerChange={onExpandedTickerChange}
                     />
-                    {isExpanded && (
+                    <Collapse open={isExpanded}>
                       <div className="mt-2 border-t pt-2">
                         <OpcionesTab symbol={s.ticker} />
                       </div>
-                    )}
+                    </Collapse>
                   </div>
                 );
               })}
@@ -392,13 +398,11 @@ export function TechnicalSignalsPanel({
                           />
                         </TableCell>
                       </TableRow>
-                      {isExpanded && (
-                        <TableRow>
-                          <TableCell colSpan={8} className="bg-muted/30 p-4">
-                            <OpcionesTab symbol={s.ticker} />
-                          </TableCell>
-                        </TableRow>
-                      )}
+                      <CollapseRow open={isExpanded} colSpan={8}>
+                        <div className="bg-muted/30 p-4">
+                          <OpcionesTab symbol={s.ticker} />
+                        </div>
+                      </CollapseRow>
                     </Fragment>
                   );
                 })}
@@ -417,10 +421,49 @@ export function TechnicalSignalsPanel({
   );
 }
 
-export function MonitorTab({
-  loading,
-  error,
-  onRetry,
+export function MonitorTab(props: MonitorTabProps) {
+  const { loading, error, onRetry } = props;
+  return (
+    <TabsContent value="monitor">
+      <Arriving loading={loading} skeleton={<MonitorSkeleton />} className="space-y-4">
+        {error ? (
+          <Card>
+            <CardContent className="py-10 text-center space-y-3">
+              <AlertCircle className="mx-auto h-8 w-8 text-destructive" />
+              <p className="text-sm text-muted-foreground">{error}</p>
+              <Button variant="outline" size="sm" onClick={onRetry}>
+                Reintentar
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <MonitorLists {...props} />
+        )}
+      </Arriving>
+    </TabsContent>
+  );
+}
+
+function MonitorSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Cargando monitor">
+      <div className="flex gap-2">
+        <Skeleton className="h-7 w-24" />
+        <Skeleton className="h-7 w-28" />
+        <Skeleton className="h-7 w-24" />
+      </div>
+      <Card>
+        <CardContent className="space-y-3 p-4">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-9 w-full" />
+          ))}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function MonitorLists({
   filter,
   onFilterChange,
   alerts,
@@ -446,91 +489,85 @@ export function MonitorTab({
     return (b.break_probability ?? -1) - (a.break_probability ?? -1);
   });
 
-  const expansion = { expandedTicker, onExpandedTickerChange, geoTickers };
+  // A list plays an entrance when it replaces another, not on arriving at the tab:
+  // the panel has its own. Lives in here so it is forgotten with the panel.
+  const [switched, setSwitched] = useState(false);
+  const changeFilter = (next: MonitorFilter) => {
+    if (next !== filter) setSwitched(true);
+    onFilterChange(next);
+  };
+  const expansion = {
+    expandedTicker,
+    onExpandedTickerChange,
+    geoTickers,
+    className: switched ? "fv-enter" : undefined,
+  };
 
   return (
-    <TabsContent value="monitor" className="space-y-4">
-      {loading ? (
-        <div className="flex min-h-[30vh] items-center justify-center">
-          <LoadingDots text="Cargando monitor" />
-        </div>
-      ) : error ? (
-        <Card>
-          <CardContent className="py-10 text-center space-y-3">
-            <AlertCircle className="mx-auto h-8 w-8 text-destructive" />
-            <p className="text-sm text-muted-foreground">{error}</p>
-            <Button variant="outline" size="sm" onClick={onRetry}>
-              Reintentar
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex gap-2">
-              <Button
-                variant={filter === "alerts" ? "default" : "outline"}
-                size="sm"
-                onClick={() => onFilterChange("alerts")}
-              >
-                <Bell className="mr-1.5 h-3.5 w-3.5" />
-                Alertas
-                {unreadCount > 0 && (
-                  <Badge variant="destructive" className="ml-1.5 px-1.5 py-0.5 text-xs">
-                    {unreadCount}
-                  </Badge>
-                )}
-              </Button>
-              <Button
-                variant={filter === "unusual" ? "default" : "outline"}
-                size="sm"
-                onClick={() => onFilterChange("unusual")}
-              >
-                <Zap className="mr-1.5 h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Smart Money</span>
-                <span className="sm:hidden">Smart $</span>
-                {unusual.length > 0 && (
-                  <span className="ml-1.5 text-xs opacity-70">{unusual.length}</span>
-                )}
-              </Button>
-              <Button
-                variant={filter === "technical" ? "default" : "outline"}
-                size="sm"
-                onClick={() => onFilterChange("technical")}
-              >
-                <Target className="mr-1.5 h-3.5 w-3.5" />
-                Técnico
-                {techAlerting > 0 && (
-                  <Badge variant="destructive" className="ml-1.5 px-1.5 py-0.5 text-xs">
-                    {techAlerting}
-                  </Badge>
-                )}
-              </Button>
-            </div>
-            {filter === "alerts" && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={onAckAll}
-                disabled={unreadCount === 0}
-              >
-                <span className="hidden sm:inline">Marcar todas leídas</span>
-                <span className="sm:hidden">Leídas</span>
-              </Button>
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex gap-2">
+          <Button
+            variant={filter === "alerts" ? "default" : "outline"}
+            size="sm"
+            onClick={() => changeFilter("alerts")}
+          >
+            <Bell className="mr-1.5 h-3.5 w-3.5" />
+            Alertas
+            {unreadCount > 0 && (
+              <Badge variant="destructive" className="ml-1.5 px-1.5 py-0.5 text-xs">
+                {unreadCount}
+              </Badge>
             )}
-          </div>
+          </Button>
+          <Button
+            variant={filter === "unusual" ? "default" : "outline"}
+            size="sm"
+            onClick={() => changeFilter("unusual")}
+          >
+            <Zap className="mr-1.5 h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Smart Money</span>
+            <span className="sm:hidden">Smart $</span>
+            {unusual.length > 0 && (
+              <span className="ml-1.5 text-xs opacity-70">{unusual.length}</span>
+            )}
+          </Button>
+          <Button
+            variant={filter === "technical" ? "default" : "outline"}
+            size="sm"
+            onClick={() => changeFilter("technical")}
+          >
+            <Target className="mr-1.5 h-3.5 w-3.5" />
+            Técnico
+            {techAlerting > 0 && (
+              <Badge variant="destructive" className="ml-1.5 px-1.5 py-0.5 text-xs">
+                {techAlerting}
+              </Badge>
+            )}
+          </Button>
+        </div>
+        {filter === "alerts" && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={onAckAll}
+            disabled={unreadCount === 0}
+          >
+            <span className="hidden sm:inline">Marcar todas leídas</span>
+            <span className="sm:hidden">Leídas</span>
+          </Button>
+        )}
+      </div>
 
-          {filter === "alerts" && (
-            <AlertsPanel alerts={alerts} onAckAlert={onAckAlert} {...expansion} />
-          )}
-
-          {filter === "unusual" && <UnusualPanel unusual={unusual} />}
-
-          {filter === "technical" && (
-            <TechnicalSignalsPanel signals={sortedTechSignals} {...expansion} />
-          )}
-        </>
+      {filter === "alerts" && (
+        <AlertsPanel alerts={alerts} onAckAlert={onAckAlert} {...expansion} />
       )}
-    </TabsContent>
+
+      {filter === "unusual" && <UnusualPanel unusual={unusual} className={expansion.className} />}
+
+      {filter === "technical" && (
+        <TechnicalSignalsPanel signals={sortedTechSignals} {...expansion} />
+      )}
+    </>
   );
 }

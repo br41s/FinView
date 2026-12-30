@@ -1397,3 +1397,113 @@
   align-items: center;
   justify-content: center;
 }
+
+/* ── Motion ── */
+.ctaPrimary {
+  transition: opacity 150ms ease, transform 120ms ease;
+}
+
+.ctaPrimary:hover {
+  opacity: 0.9;
+}
+
+.ctaPrimary:active {
+  transform: scale(0.98);
+}
+
+.ctaSecondary {
+  transition: color 150ms ease;
+}
+
+.ctaSecondary:hover {
+  color: var(--fv-ink);
+}
+
+/* The whole card is the link: its "Leer artículo" stretches over it. */
+.postCard {
+  position: relative;
+  transition:
+    transform var(--fv-dur) var(--fv-ease),
+    box-shadow var(--fv-dur) var(--fv-ease),
+    border-color var(--fv-dur) ease;
+}
+
+.postLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.postLink:focus-visible {
+  outline: none;
+}
+
+.postCard:has(.postLink:focus-visible) {
+  outline: 2px solid var(--fv-ochre);
+  outline-offset: 2px;
+}
+
+.postArrow {
+  display: inline-block;
+  transition: transform var(--fv-dur) var(--fv-ease);
+}
+
+@media (hover: hover) {
+  .postCard:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--fv-shadow-md);
+    border-color: var(--fv-ink-15);
+  }
+
+  .postCard:hover .postArrow {
+    transform: translateX(3px);
+  }
+}
+
+.followBtn {
+  transition: opacity 150ms ease, transform 120ms ease;
+}
+
+.followBtn:hover {
+  opacity: 0.88;
+}
+
+.followBtn:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctaPrimary,
+  .ctaSecondary,
+  .postCard,
+  .postArrow,
+  .followBtn {
+    transition: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .postCard:hover,
+  .postCard:hover .postArrow {
+    transform: none;
+  }
+}
+
+/* Sections arrive as they are scrolled to. Pure CSS and opt-in: without
+   support, without motion, in print or to a crawler, everything is just there. */
+@keyframes reveal {
+  from { opacity: 0.3; transform: translateY(8px); }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .postCard,
+    .socialHeader,
+    .tweet,
+    .ctaSection {
+      animation: reveal linear backwards;
+      animation-timeline: view();
+      animation-range: entry 0px entry 140px;
+    }
+  }
+}

@@ -34,10 +34,13 @@ export function PrecioTab({ symbol }: { symbol: string }) {
     };
   }, [symbol, scope]);
 
-  if (bars === null) return <Skeleton className="h-[360px] w-full" />;
-  if (bars.length === 0) {
+  // Another range of a symbol that has prices: the selector stays where it is and only
+  // the chart waits, instead of the whole tab going back to a blank block.
+  const switching = bars === null && !!loaded && loaded.bars.length > 0;
+  if (bars === null && !switching) return <Skeleton className="h-[360px] w-full" />;
+  if (bars?.length === 0) {
     return (
-      <div className="flex h-[360px] items-center justify-center text-sm text-muted-foreground">
+      <div className="fv-fade flex h-[360px] items-center justify-center text-sm text-muted-foreground">
         Sin datos de precio para {symbol}.
       </div>
     );
@@ -60,7 +63,11 @@ export function PrecioTab({ symbol }: { symbol: string }) {
           </button>
         ))}
       </div>
-      <LazyPriceChart data={bars} height={360} />
+      {bars === null ? (
+        <Skeleton className="h-[360px] w-full" />
+      ) : (
+        <LazyPriceChart data={bars} height={360} />
+      )}
     </div>
   );
 }

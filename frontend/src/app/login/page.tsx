@@ -7,6 +7,8 @@ import Link from "next/link";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Collapse } from "@/components/motion/Collapse";
+import { SharedElement } from "@/components/motion/PageTransition";
 import { Turnstile } from "@/components/Turnstile";
 import styles from "./login.module.css";
 
@@ -28,6 +30,9 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  // The message stays readable while its row closes.
+  const [shownError, setShownError] = useState("");
+  if (error && error !== shownError) setShownError(error);
   const [turnstileToken, setTurnstileToken] = useState("");
 
   async function handleSubmit(e: React.FormEvent) {
@@ -65,56 +70,62 @@ export default function LoginPage() {
     <div className={styles.page}>
       <div className={styles.container}>
 
-        <div className={styles.brand}>
-          <div className={styles.logoWrap}>
-            <LogoMark />
+        <SharedElement name="fv-auth-brand">
+          <div className={styles.brand}>
+            <div className={styles.logoWrap}>
+              <LogoMark />
+            </div>
+            <h1 className={styles.title}>finview</h1>
+            <p className={styles.subtitle}>Inicia sesión en tu cuenta</p>
           </div>
-          <h1 className={styles.title}>finview</h1>
-          <p className={styles.subtitle}>Inicia sesión en tu cuenta</p>
-        </div>
+        </SharedElement>
 
-        <div className={styles.card}>
-          <form onSubmit={handleSubmit} className={styles.form}>
-            <div className={styles.field}>
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="tu@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                autoComplete="email"
-              />
-            </div>
-            <div className={styles.field}>
-              <Label htmlFor="password">Contraseña</Label>
-              <Input
-                id="password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoComplete="current-password"
-              />
-            </div>
-            {TURNSTILE_SITE_KEY && (
-              <Turnstile
-                siteKey={TURNSTILE_SITE_KEY}
-                onVerify={setTurnstileToken}
-                onExpire={() => setTurnstileToken("")}
-              />
-            )}
-            {error && <p className={styles.error}>{error}</p>}
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={loading || (!!TURNSTILE_SITE_KEY && !turnstileToken)}
-            >
-              {loading ? "Entrando..." : "Entrar"}
-            </Button>
-          </form>
-        </div>
+        <SharedElement name="fv-auth-card">
+          <div className={styles.card}>
+            <form onSubmit={handleSubmit} className={styles.form}>
+              <div className={styles.field}>
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="tu@email.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  autoComplete="email"
+                />
+              </div>
+              <div className={styles.field}>
+                <Label htmlFor="password">Contraseña</Label>
+                <Input
+                  id="password"
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                />
+              </div>
+              {TURNSTILE_SITE_KEY && (
+                <Turnstile
+                  siteKey={TURNSTILE_SITE_KEY}
+                  onVerify={setTurnstileToken}
+                  onExpire={() => setTurnstileToken("")}
+                />
+              )}
+              <Collapse open={!!error}>
+                <p className={styles.error} role="alert">{shownError}</p>
+              </Collapse>
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={loading || (!!TURNSTILE_SITE_KEY && !turnstileToken)}
+              >
+                {loading ? "Entrando..." : "Entrar"}
+              </Button>
+            </form>
+          </div>
+        </SharedElement>
 
         <p className={styles.footer}>
           ¿No tienes cuenta?{" "}

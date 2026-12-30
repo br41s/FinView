@@ -4,6 +4,21 @@ All notable changes to FinView are documented here.
 
 ## [Unreleased]
 
+### Una web más fluida — 2026-12-30
+
+#### Changed
+- **Las páginas se funden una en otra** y el menú no se mueve: el marcador de la sección se desliza
+  a la nueva. Igual en la web pública, que ya no recarga entera en cada clic.
+- Las pestañas, las filas que se despliegan, los formularios y las ordenaciones se mueven en vez de saltar.
+- **Al cambiar de año en el dashboard**, el anterior sigue a la vista, atenuado y con su año, hasta que llega el nuevo.
+- En Cartera y Watchlist las cifras cuentan hasta el precio nuevo y se tiñen un instante de verde o rojo.
+- Las cargas muestran la forma de lo que viene. Con «reducir movimiento» en el sistema, nada se anima.
+
+#### Fixed
+- Cartera desaparecía un momento en la primera visita mientras se descargaban los gráficos.
+- Rendimiento y los ajustes FIFO mostraban datos del año anterior mientras cargaba el nuevo.
+- El detalle de «Retenciones en origen» no se veía al abrirlo: la tarjeta lo recortaba.
+
 ### Posiciones que ya no existen — 2026-12-28
 
 #### Fixed

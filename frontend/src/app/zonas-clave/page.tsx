@@ -5,10 +5,10 @@ import { Play, RefreshCw, Square, Target } from "lucide-react";
 
 import { AiDisclaimer, PastPerformanceNote } from "@/components/AiDisclaimer";
 import { ErrorState } from "@/components/ErrorState";
-import { LoadingDots } from "@/components/loading-dots";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
 import type { ZcCalibration } from "@/lib/api";
 
@@ -117,8 +117,16 @@ export default function ZonasClavePage() {
       />
 
       {zonas.loading ? (
-        <div className="flex min-h-[50vh] items-center justify-center">
-          <LoadingDots text="Cargando análisis" />
+        <div
+          className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_1fr]"
+          aria-busy="true"
+          aria-label="Cargando análisis"
+        >
+          <Skeleton className="h-12 rounded-xl lg:h-72" />
+          <div className="space-y-4">
+            <Skeleton className="h-36 rounded-xl" />
+            <Skeleton className="h-[440px] rounded-xl" />
+          </div>
         </div>
       ) : zonas.error ? (
         <ErrorState message={zonas.error} onRetry={zonas.retry} />
@@ -137,7 +145,12 @@ export default function ZonasClavePage() {
             onRemove={(item) => void zonas.remove(item)}
           />
 
-          <div className="min-w-0 space-y-4">
+          {/* Keyed by what is shown, so another ticker (or its analysis landing) arrives
+              as a view; a refresh of the open one keeps its cards where they are. */}
+          <div
+            key={`${selectedTicker}:${analysis ? "ready" : "pending"}`}
+            className="fv-enter min-w-0 space-y-4"
+          >
             {selectedTicker === null ? (
               <Card>
                 <CardContent className="py-16 text-center text-muted-foreground">
@@ -147,7 +160,7 @@ export default function ZonasClavePage() {
                   </p>
                 </CardContent>
               </Card>
-            ) : isAnalyzing || !analysis ? (
+            ) : !analysis ? (
               <Card>
                 <CardContent className="flex min-h-[400px] items-center justify-center">
                   <div className="text-center text-muted-foreground">
@@ -160,7 +173,12 @@ export default function ZonasClavePage() {
                 </CardContent>
               </Card>
             ) : (
-              <>
+              <div
+                className={`space-y-4 transition-opacity duration-300 motion-reduce:transition-none ${
+                  isAnalyzing ? "opacity-60" : ""
+                }`}
+                aria-busy={isAnalyzing}
+              >
                 <TrendCard ticker={selectedTicker} analysis={analysis} />
                 <ChartCard
                   analysis={analysis}
@@ -170,7 +188,7 @@ export default function ZonasClavePage() {
                   onRetry={retryChart}
                 />
                 <ZonesCard zones={analysis.zones} />
-              </>
+              </div>
             )}
           </div>
         </div>

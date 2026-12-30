@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { PublicNav } from '@/components/PublicNav';
 import { PublicFooter } from '@/components/PublicFooter';
 import styles from './features.module.css';
@@ -146,7 +147,7 @@ export default function FeaturesPage() {
           Desde la importación automática de tus brokers hasta las casillas del IRPF,
           FinView cubre todo el ciclo de tu inversión en dividendos.
         </p>
-        <a href="/register" className={styles.ctaPrimary}>Empezar gratis →</a>
+        <Link href="/register" className={styles.ctaPrimary}>Empezar gratis →</Link>
       </section>
 
       {/* ── Chart ── */}
@@ -214,8 +215,8 @@ export default function FeaturesPage() {
           Importa tus datos y ten tus casillas IRPF listas en minutos.
         </p>
         <div className={styles.ctaLinks}>
-          <a href="/register" className={styles.ctaPrimary}>Crear cuenta gratis →</a>
-          <a href="/pricing" className={styles.ctaSecondary}>Ver precios</a>
+          <Link href="/register" className={styles.ctaPrimary}>Crear cuenta gratis →</Link>
+          <Link href="/pricing" className={styles.ctaSecondary}>Ver precios</Link>
         </div>
       </section>
 

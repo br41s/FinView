@@ -32,6 +32,7 @@
 }
 
 .link {
+  position: relative;
   color: var(--fv-ink-70);
   text-decoration: none;
   font-weight: 400;
@@ -40,10 +41,23 @@
   transition: color 150ms;
 }
 
+.link:hover {
+  color: var(--fv-ink);
+}
+
 .linkActive {
   color: var(--fv-ink);
   font-weight: 500;
-  border-bottom-color: var(--fv-ochre);
+}
+
+/* The underline is its own element so it can slide between pages. */
+.activeBar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1.5px;
+  height: 1.5px;
+  background: var(--fv-ochre);
 }
 
 .actions {
@@ -56,6 +70,11 @@
   font-size: 15px;
   color: var(--fv-ink-70);
   text-decoration: none;
+  transition: color 150ms;
+}
+
+.signIn:hover {
+  color: var(--fv-ink);
 }
 
 .cta {
@@ -68,6 +87,16 @@
   font-weight: 500;
   text-decoration: none;
   display: inline-block;
+  transition: opacity 150ms, transform 120ms;
+}
+
+.cta:hover {
+  opacity: 0.88;
+}
+
+.cta:active,
+.mobileCta:active {
+  transform: scale(0.98);
 }
 
 /* ── Hamburger (mobile only) ── */
@@ -79,6 +108,31 @@
   color: var(--fv-ink);
   cursor: pointer;
   line-height: 0;
+}
+
+.menuIcon path {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 200ms var(--fv-ease), opacity 120ms;
+}
+
+.menuIcon[data-open="true"] path:nth-child(1) {
+  transform: translateY(5px) rotate(45deg);
+}
+
+.menuIcon[data-open="true"] path:nth-child(2) {
+  opacity: 0;
+}
+
+.menuIcon[data-open="true"] path:nth-child(3) {
+  transform: translateY(-5px) rotate(-45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menuIcon path,
+  .cta {
+    transition: none;
+  }
 }
 
 /* ── Mobile dropdown menu ── */

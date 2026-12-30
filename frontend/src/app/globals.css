@@ -99,6 +99,7 @@
   --fv-dur:       200ms;
   --fv-dur-slow:  400ms;
   --fv-dur-page:  600ms;
+  --fv-dur-collapse: 240ms; /* usePresence.ts unmounts after the same time */
 }
 
 /* ── FinView intro animation keyframes ── */
@@ -328,10 +329,134 @@
 /* Privacy mode: when an ancestor is marked, blur sensitive monetary values.
    Toggle by setting data-privacy="true" on a wrapper and tagging the values
    to hide with class .fv-sensitive (extensible to tables/charts later). */
+.fv-sensitive {
+  transition: filter var(--fv-dur) ease;
+}
 [data-privacy="true"] .fv-sensitive {
   filter: blur(7px);
-  transition: filter 0.15s ease;
   user-select: none;
   cursor: default;
 }
 
+/* ── Motion ───────────────────────────────────────────────────────────
+   One vocabulary for the whole app; components in src/components/motion.
+   Entrances fill `backwards` only, so nothing keeps a transform (and the
+   stacking context it brings) once it has arrived. */
+@keyframes fv-enter {
+  from { opacity: 0; transform: translateY(8px); }
+}
+@keyframes fv-fade {
+  from { opacity: 0; }
+}
+@keyframes fv-expand {
+  from { grid-template-rows: 0fr; opacity: 0; }
+}
+@keyframes fv-shrink {
+  to { grid-template-rows: 0fr; opacity: 0; }
+}
+@keyframes fv-shimmer {
+  from { background-position: 150% 0; }
+  to   { background-position: -50% 0; }
+}
+@keyframes fv-tick {
+  from { background-color: color-mix(in srgb, var(--fv-tick) 28%, transparent); }
+}
+
+/* Content arriving: a view, a list, an empty state. */
+.fv-enter { animation: fv-enter var(--fv-dur-slow) var(--fv-ease) backwards; }
+.fv-fade  { animation: fv-fade var(--fv-dur) ease-out backwards; }
+
+/* The children of a grid or list arrive one after another; past the eighth
+   they come together, so a long list never keeps anyone waiting. */
+.fv-stagger > * {
+  animation: fv-enter var(--fv-dur-slow) var(--fv-ease) backwards;
+  animation-delay: 280ms;
+}
+.fv-stagger > :nth-child(1) { animation-delay: 0ms; }
+.fv-stagger > :nth-child(2) { animation-delay: 40ms; }
+.fv-stagger > :nth-child(3) { animation-delay: 80ms; }
+.fv-stagger > :nth-child(4) { animation-delay: 120ms; }
+.fv-stagger > :nth-child(5) { animation-delay: 160ms; }
+.fv-stagger > :nth-child(6) { animation-delay: 200ms; }
+.fv-stagger > :nth-child(7) { animation-delay: 240ms; }
+
+.fv-collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  animation: fv-expand var(--fv-dur-collapse) var(--fv-ease) backwards;
+}
+.fv-collapse[data-open="false"] {
+  animation: fv-shrink var(--fv-dur-collapse) var(--fv-ease) forwards;
+}
+
+.fv-collapse[data-settled] {
+  animation: none;
+  overflow: visible;
+}
+
+.fv-skeleton {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in srgb, var(--foreground) 6%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: fv-shimmer 1.6s ease-in-out infinite;
+}
+
+/* A clickable card answers the pointer. */
+.fv-lift {
+  transition:
+    transform var(--fv-dur) var(--fv-ease),
+    box-shadow var(--fv-dur) var(--fv-ease);
+}
+@media (hover: hover) {
+  .fv-lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--fv-shadow-md);
+  }
+}
+
+[data-tick] {
+  border-radius: var(--fv-r-sm);
+  animation: fv-tick 1200ms ease-out;
+}
+[data-tick="up"]   { --fv-tick: var(--fv-success); }
+[data-tick="down"] { --fv-tick: var(--fv-danger); }
+
+/* Page changes (PageTransition.tsx). Clicks go through while they run. */
+::view-transition { pointer-events: none; }
+::view-transition-old(.fv-page) {
+  animation: fv-fade var(--fv-dur-fast) ease-in reverse both;
+}
+::view-transition-new(.fv-page) {
+  animation: fv-enter 280ms var(--fv-ease) both;
+}
+/* Above the arriving page, whose own background would fade in over them. */
+::view-transition-group(.fv-shared) {
+  z-index: 1;
+  animation-duration: 280ms;
+  animation-timing-function: var(--fv-ease);
+}
+
+/* Reduced motion: things change place at once. Spinners stay, they are status. */
+@media (prefers-reduced-motion: reduce) {
+  .fv-enter,
+  .fv-fade,
+  .fv-stagger > *,
+  .fv-collapse,
+  .fv-skeleton,
+  [data-tick],
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  .fv-lift { transition: none; }
+  .fv-lift:hover { transform: none; }
+  .fv-collapse[data-open="false"] { display: none; }
+}

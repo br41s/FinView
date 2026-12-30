@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { DividendSummary, DividendYield } from "@/lib/types";
 import { SortHeader, type SortDir } from "@/components/SortHeader";
 import { formatEur } from "@/lib/format";
+import { useFlipRows } from "@/components/motion/useFlipRows";
 
 type SortKey =
   | "name"
@@ -34,6 +35,8 @@ export function DividendsTable({
 }: Readonly<{ dividends: DividendSummary[]; dividendYield?: DividendYield[] }>) {
   const [sortKey, setSortKey] = useState<SortKey>("total_net_eur");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  // Keyed by the sort alone: a country filter removes rows, it does not shuffle them.
+  const bodyRef = useFlipRows<HTMLTableSectionElement>(`${sortKey}:${sortDir}`);
 
   if (dividends.length === 0)
     return <p className="text-muted-foreground text-sm">Sin datos</p>;
@@ -105,11 +108,12 @@ export function DividendsTable({
             <SortHeader {...headerProps} k="payment_count">Pagos</SortHeader>
           </tr>
         </thead>
-        <tbody>
+        <tbody ref={bodyRef}>
           {sorted.map((d) => (
             <tr
               key={d._key}
-              className="border-b border-border/50 hover:bg-muted/30"
+              data-flip-key={d._key}
+              className="border-b border-border/50 transition-colors hover:bg-muted/30"
             >
               <td className="py-2 text-foreground max-w-48 truncate" title={d.name}>
                 {d.name}

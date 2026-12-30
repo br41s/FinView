@@ -209,7 +209,7 @@ function IssueCard({
     "text-xs text-muted-foreground hover:text-foreground px-2 py-1 transition-colors";
 
   return (
-    <div className={`text-xs px-3 py-2 rounded ${colorClass}`}>
+    <div className={`text-xs px-3 py-2 rounded transition-colors duration-(--fv-dur-slow) ${colorClass}`}>
       <span className="font-medium flex items-center gap-1 flex-wrap">
         <IssueIcon className="h-3 w-3 shrink-0" />
         {issue.issue_type.replaceAll("_", " ")}
@@ -616,7 +616,10 @@ export function FileUpload({ onImported }: FileUploadProps) {
           e.preventDefault();
           setDragging(true);
         }}
-        onDragLeave={() => setDragging(false)}
+        onDragLeave={(e) => {
+          // Crossing onto a child also fires this; only leaving the zone ends the drag.
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        }}
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
@@ -625,7 +628,11 @@ export function FileUpload({ onImported }: FileUploadProps) {
         }}
       >
         <div className="mb-3">
-          <Upload className="h-10 w-10 mx-auto text-muted-foreground" />
+          <Upload
+            className={`h-10 w-10 mx-auto transition-[color,transform] duration-(--fv-dur) ease-(--fv-ease) motion-reduce:transition-none ${
+              dragging ? "-translate-y-1 text-primary" : "text-muted-foreground"
+            }`}
+          />
         </div>
         <p className="text-muted-foreground mb-4 text-sm">
           Arrastra aquí archivos de Trade Republic (PDF o CSV), DEGIRO (PDF),
@@ -712,7 +719,7 @@ export function FileUpload({ onImported }: FileUploadProps) {
                 <Button
                   variant="outline"
                   size="sm"
-                  className={`w-full text-xs border ${b.color}`}
+                  className={`w-full text-xs border transition-colors ${b.color}`}
                   disabled={loading}
                   onClick={() => brokerInputRefs.current[b.key]?.click()}
                 >
@@ -733,7 +740,7 @@ export function FileUpload({ onImported }: FileUploadProps) {
         </div>
 
         {(result?.status === "success" || result?.status === "replaced") && (
-          <div className="mt-4 p-4 bg-green-500/10 border border-green-500/20 rounded-lg text-sm">
+          <div className="fv-enter mt-4 p-4 bg-green-500/10 border border-green-500/20 rounded-lg text-sm">
             <p className="text-green-400 font-medium flex items-center justify-center gap-2">
               <CheckCircle2 className="h-4 w-4" />
               {result.status === "replaced" ? "Reemplazado" : "Importado"} — Año
@@ -773,13 +780,13 @@ export function FileUpload({ onImported }: FileUploadProps) {
         )}
 
         {result?.status === "duplicate" && (
-          <p className="mt-4 text-yellow-400 text-sm flex items-center justify-center gap-2">
+          <p className="fv-enter mt-4 text-yellow-400 text-sm flex items-center justify-center gap-2">
             <AlertTriangle className="h-4 w-4" />
             {result.message}
           </p>
         )}
 
-        {error && <p className="mt-4 text-destructive text-sm">{error}</p>}
+        {error && <p className="fv-enter mt-4 text-destructive text-sm">{error}</p>}
       </CardContent>
     </Card>
   );

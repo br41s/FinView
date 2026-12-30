@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Trash2, FileText, Loader2 } from "lucide-react";
 
 const BROKER_LABELS: Record<string, string> = {
@@ -46,7 +47,12 @@ function formatDate(iso: string): string {
 
 export function ImportedFilesList({
   onDeleted,
-}: Readonly<{ onDeleted: () => void }>) {
+  refreshKey = 0,
+}: Readonly<{
+  onDeleted: () => void;
+  /** Bump it to reload after an import; the list on screen stays until the new one lands. */
+  refreshKey?: number;
+}>) {
   const [records, setRecords] = useState<ImportRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -66,7 +72,7 @@ export function ImportedFilesList({
 
   useEffect(() => {
     loadRecords();
-  }, [loadRecords]);
+  }, [loadRecords, refreshKey]);
 
   const handleDelete = useCallback(
     async (record: ImportRecord) => {
@@ -125,16 +131,20 @@ export function ImportedFilesList({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-8 text-muted-foreground text-sm">
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-        Cargando importaciones…
+      <div className="space-y-3" role="status">
+        <span className="sr-only">Cargando importaciones…</span>
+        <div className="flex justify-end">
+          <Skeleton className="h-7 w-28" />
+        </div>
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-28 w-full rounded-lg" />
       </div>
     );
   }
 
   if (records.length === 0) {
     return (
-      <div className="text-center py-8 text-muted-foreground text-sm">
+      <div className="fv-fade text-center py-8 text-muted-foreground text-sm">
         <FileText className="h-8 w-8 mx-auto mb-2 opacity-50" />
         No hay archivos importados
       </div>
@@ -142,7 +152,7 @@ export function ImportedFilesList({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="fv-enter space-y-6">
       <div className="flex justify-end">
         <Button
           variant="destructive"
@@ -184,7 +194,12 @@ export function ImportedFilesList({
               </TableHeader>
               <TableBody>
                 {byYear[year].map((record) => (
-                  <TableRow key={record.id}>
+                  <TableRow
+                    key={record.id}
+                    className={`transition-opacity duration-(--fv-dur) ${
+                      deletingAll || deletingId === record.id ? "opacity-50" : ""
+                    }`}
+                  >
                     <TableCell className="font-mono text-xs max-w-50 truncate">
                       {record.filename}
                     </TableCell>
@@ -210,7 +225,7 @@ export function ImportedFilesList({
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                        className="h-7 w-7 text-muted-foreground transition-colors hover:text-destructive"
                         onClick={() => handleDelete(record)}
                         disabled={deletingId === record.id}
                         title="Eliminar importación"

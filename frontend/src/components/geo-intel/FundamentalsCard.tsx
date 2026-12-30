@@ -75,7 +75,7 @@ export function FundamentalsCard({ symbol }: { symbol: string }) {
   if (rows.length === 0 && !data.sector) return null;
 
   return (
-    <div className="mt-3 border-t border-foreground/12 pt-3">
+    <div className="fv-fade mt-3 border-t border-foreground/12 pt-3">
       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-foreground/50">
         Fundamentales
       </p>

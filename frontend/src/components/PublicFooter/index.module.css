@@ -27,3 +27,13 @@
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+.link,
+.ownerLink {
+  transition: color 150ms ease;
+}
+
+.link:hover,
+.ownerLink:hover {
+  color: var(--fv-ink-70);
+}

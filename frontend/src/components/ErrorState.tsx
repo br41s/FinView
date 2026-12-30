@@ -10,7 +10,7 @@ export function ErrorState({
   onRetry,
 }: Readonly<{ message: string; onRetry: () => void }>) {
   return (
-    <div className="flex flex-col items-center justify-center py-20 text-center gap-4">
+    <div className="fv-enter flex flex-col items-center justify-center py-20 text-center gap-4">
       <div className="rounded-full bg-destructive/10 p-4">
         <AlertCircle className="h-8 w-8 text-destructive" />
       </div>

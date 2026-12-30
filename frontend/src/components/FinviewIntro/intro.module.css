@@ -165,3 +165,42 @@
   align-items: center;
   gap: 6px;
 }
+
+/* ── Motion ── */
+.ctaPrimary {
+  transition: opacity 150ms ease, transform 120ms ease;
+}
+
+.ctaPrimary:hover {
+  opacity: 0.9;
+}
+
+.ctaPrimary:active {
+  transform: scale(0.98);
+}
+
+.ctaSecondary,
+.replay {
+  transition: border-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+.ctaSecondary:hover {
+  border-color: var(--fv-ink-30);
+}
+
+.replay:hover {
+  color: var(--fv-ink);
+}
+
+.ctaSecondary:active,
+.replay:active {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ctaPrimary,
+  .ctaSecondary,
+  .replay {
+    transition: none;
+  }
+}

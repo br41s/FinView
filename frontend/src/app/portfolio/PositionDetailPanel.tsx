@@ -1,3 +1,5 @@
+import { useState, type ReactNode } from "react";
+
 import { fmt } from "@/lib/format";
 import { getAccountValueDisplay } from "@/lib/portfolioValues";
 import type { OhlcBar } from "@/lib/api";
@@ -8,7 +10,9 @@ import {
   type ChartScope,
 } from "@/lib/chartMarkers";
 import { LazyPriceChart } from "@/components/charts/LazyPriceChart";
+import { Collapse } from "@/components/motion/Collapse";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -43,16 +47,23 @@ export function PositionDetailPanel({
   chartScope,
   setChartScope,
 }: PositionDetailPanelProps) {
-  if (isLoadingThis && !detail) {
-    return <LoadingDots text="Cargando detalle" />;
+  // The figures the row already has show at once. What the detail request brings opens
+  // by height when it lands, unless it was there when the row opened: the row's own
+  // opening covers that.
+  const [openedWithoutDetail] = useState(!detail);
+  if (!detail && !isLoadingThis) {
+    return <p className="text-sm text-muted-foreground">Error al cargar detalle</p>;
   }
-  if (!detail) {
-    return (
-      <p className="text-sm text-muted-foreground">Error al cargar detalle</p>
-    );
-  }
+  const loaded = detail ? (
+    <LoadedDetail
+      detail={detail}
+      ohlcByIsin={ohlcByIsin}
+      chartScope={chartScope}
+      setChartScope={setChartScope}
+    />
+  ) : null;
   return (
-    <div className="space-y-4">
+    <div>
       {/* Summary grid */}
       <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
         <div>
@@ -75,9 +86,7 @@ export function PositionDetailPanel({
         </div>
         <div>
           <p className="text-xs text-muted-foreground">Peso cartera</p>
-          <p className="font-medium">
-            {p.weight_pct != null ? `${fmt(p.weight_pct, 1)}%` : "—"}
-          </p>
+          <p className="font-medium">{p.weight_pct != null ? `${fmt(p.weight_pct, 1)}%` : "—"}</p>
         </div>
         {p.country && (
           <div>
@@ -87,6 +96,31 @@ export function PositionDetailPanel({
         )}
       </div>
 
+      <Collapse open={!detail}>
+        <LoadingDots text="Cargando detalle" className="pt-4" />
+      </Collapse>
+      {openedWithoutDetail ? <Collapse open={!!detail}>{loaded}</Collapse> : loaded}
+    </div>
+  );
+}
+
+function LoadedDetail({
+  detail,
+  ohlcByIsin,
+  chartScope,
+  setChartScope,
+}: Readonly<
+  Pick<PositionDetailPanelProps, "ohlcByIsin" | "chartScope" | "setChartScope"> & {
+    detail: PositionDetail;
+  }
+>) {
+  const chartKey = `${detail.isin}:${chartScope}`;
+  const bars = ohlcByIsin.get(chartKey) ?? [];
+  // Asked for and not answered yet: the chart's place is held, so the history below it
+  // does not jump when the bars land. An empty answer closes it.
+  const chartPending = !!detail.ticker && !ohlcByIsin.has(chartKey);
+  return (
+    <div className="space-y-4 pt-4">
       {/* Account breakdown */}
       {detail.accounts.length > 1 && (
         <div>
@@ -144,60 +178,56 @@ export function PositionDetailPanel({
         </div>
       )}
 
-      {(() => {
-        const bars = ohlcByIsin.get(`${detail.isin}:${chartScope}`) ?? [];
-        if (!detail.ticker || bars.length === 0) return null;
-        return (
-          <div>
-            <div className="mb-2 flex items-center justify-between">
-              <h4 className="text-sm font-semibold">
-                Precio y operaciones{" "}
-                <span className="font-normal text-muted-foreground">
-                  ▲ compra · ▼ venta · ● dividendo
-                </span>
-              </h4>
-              <div className="flex items-center gap-0.5">
-                {CHART_SCOPES.map((s) => (
-                  <button
-                    key={s}
-                    onClick={() => setChartScope(s)}
-                    className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
-                      chartScope === s
-                        ? "bg-primary text-primary-foreground"
-                        : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                    }`}
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <LazyPriceChart
-              data={bars}
-              markers={alignMarkersToBars(
-                executionMarkers([
-                  ...detail.transactions,
-                  ...(detail.dividend_events ?? []).map((d) => ({
-                    type: "DIVIDEND",
-                    date: d.date,
-                  })),
-                ]),
-                bars,
-              )}
-              height={360}
-            />
+      <ChartSlot open={chartPending || (!!detail.ticker && bars.length > 0)}>
+        <div className="mb-2 flex items-center justify-between">
+          <h4 className="text-sm font-semibold">
+            Precio y operaciones{" "}
+            <span className="font-normal text-muted-foreground">
+              ▲ compra · ▼ venta · ● dividendo
+            </span>
+          </h4>
+          <div className="flex items-center gap-0.5">
+            {CHART_SCOPES.map((s) => (
+              <button
+                key={s}
+                onClick={() => setChartScope(s)}
+                className={`rounded px-2 py-0.5 text-xs font-medium transition-colors ${
+                  chartScope === s
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                }`}
+              >
+                {s}
+              </button>
+            ))}
           </div>
-        );
-      })()}
+        </div>
+        {chartPending ? (
+          <Skeleton className="w-full" style={{ height: 360 }} />
+        ) : (
+          <LazyPriceChart
+            data={bars}
+            markers={alignMarkersToBars(
+              executionMarkers([
+                ...detail.transactions,
+                ...(detail.dividend_events ?? []).map((d) => ({
+                  type: "DIVIDEND",
+                  date: d.date,
+                })),
+              ]),
+              bars,
+            )}
+            height={360}
+          />
+        )}
+      </ChartSlot>
 
       <div>
         <h4 className="mb-2 text-sm font-semibold">
           Historial ({detail.transactions.length} operaciones)
         </h4>
         {detail.transactions.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No hay operaciones registradas
-          </p>
+          <p className="text-sm text-muted-foreground">No hay operaciones registradas</p>
         ) : (
           <Table>
             <TableHeader>
@@ -213,18 +243,14 @@ export function PositionDetailPanel({
               {detail.transactions.map((tx) => (
                 <TableRow key={tx.id}>
                   <TableCell>
-                    <Badge
-                      className={TX_COLORS[tx.type] || "bg-gray-100 text-gray-700"}
-                    >
+                    <Badge className={TX_COLORS[tx.type] || "bg-gray-100 text-gray-700"}>
                       {TX_LABELS[tx.type] || tx.type}
                     </Badge>
                   </TableCell>
                   <TableCell className="tabular-nums">
                     {new Date(tx.date).toLocaleDateString("es-ES")}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">
-                    {fmt(tx.quantity)}
-                  </TableCell>
+                  <TableCell className="text-right tabular-nums">{fmt(tx.quantity)}</TableCell>
                   <TableCell className="text-right tabular-nums">
                     {fmt(tx.price)} {tx.currency}
                   </TableCell>
@@ -237,6 +263,17 @@ export function PositionDetailPanel({
           </Table>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The chart's block. `space-y` must not leave a gap for it while it is closed. */
+function ChartSlot({ open, children }: Readonly<{ open: boolean; children: ReactNode }>) {
+  return (
+    <div className="mb-0">
+      <Collapse open={open} className="pb-4">
+        {children}
+      </Collapse>
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { useFlipRows } from "@/components/motion/useFlipRows";
 import {
   BarChart,
   Bar,
@@ -39,6 +40,7 @@ export function YearlyComparisonView({
 }: Readonly<{ data: YearlyMetrics[]; onYearSelect?: (year: number) => void }>) {
   const [sortKey, setSortKey] = useState<SortKey>("fiscal_year");
   const [sortAsc, setSortAsc] = useState(true);
+  const bodyRef = useFlipRows<HTMLTableSectionElement>(`${sortKey}:${sortAsc}`);
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -230,7 +232,7 @@ export function YearlyComparisonView({
                   ).map(([key, label]) => (
                     <TableHead
                       key={key}
-                      className={`cursor-pointer select-none hover:text-foreground ${key === "fiscal_year" ? "" : "text-right"}`}
+                      className={`cursor-pointer select-none transition-colors hover:text-foreground ${key === "fiscal_year" ? "" : "text-right"}`}
                       onClick={() => handleSort(key)}
                     >
                       {label}
@@ -239,9 +241,9 @@ export function YearlyComparisonView({
                   ))}
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody ref={bodyRef}>
                 {sorted.map((y) => (
-                  <TableRow key={y.fiscal_year}>
+                  <TableRow key={y.fiscal_year} data-flip-key={String(y.fiscal_year)}>
                     <TableCell
                       className={`font-medium ${onYearSelect ? "cursor-pointer text-primary hover:underline" : ""}`}
                       onClick={() => onYearSelect?.(y.fiscal_year)}

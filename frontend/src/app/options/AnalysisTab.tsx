@@ -84,7 +84,7 @@ export function AnalysisTab() {
 
   if (error) {
     return (
-      <Card className="p-6 text-center">
+      <Card className="fv-enter p-6 text-center">
         <p className="text-sm text-destructive">{error}</p>
       </Card>
     );
@@ -94,7 +94,7 @@ export function AnalysisTab() {
     const hasRun = analysis?.cycle != null;
     const configured = analysis?.ai_configured ?? false;
     return (
-      <Card className="p-6 text-center space-y-2">
+      <Card className="fv-enter p-6 text-center space-y-2">
         {analysis?.macro && (
           <div className="flex justify-center pb-1">
             <MacroBadge macro={analysis.macro} />
@@ -130,7 +130,7 @@ export function AnalysisTab() {
   else if (analysis.market_sentiment === "bajista") sentimentColor = "text-red-500";
 
   return (
-    <div className="space-y-4">
+    <div className="fv-stagger space-y-4">
       <AiDisclaimer />
       {/* Meta header */}
       <Card>

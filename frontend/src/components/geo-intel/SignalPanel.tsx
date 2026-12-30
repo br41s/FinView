@@ -15,6 +15,7 @@ import { api } from "@/lib/api";
 import { bestEffort } from "@/lib/bestEffort";
 import { fmtDateTime } from "@/lib/format";
 import { PrecioTab } from "@/components/instrument/PrecioTab";
+import { Collapse } from "@/components/motion/Collapse";
 import { FundamentalsCard } from "./FundamentalsCard";
 import { ListSkeleton } from "./MapStates";
 import { AiDisclaimer } from "@/components/AiDisclaimer";
@@ -161,7 +162,7 @@ export function SignalPanel({ signals, selected, hoveredId, onHover, onSelect, l
   return (
     <aside className="flex max-h-[60vh] w-full shrink-0 flex-col border-t border-foreground/14 bg-card lg:h-full lg:max-h-none lg:w-[380px] lg:border-l lg:border-t-0">
       {selected ? (
-        <DetailView signal={selected} onBack={() => onSelect(null)} />
+        <DetailView key={selected.id} signal={selected} onBack={() => onSelect(null)} />
       ) : (
         <ListView
           signals={signals}
@@ -206,13 +207,14 @@ function ListView({
         {loading ? (
           <ListSkeleton />
         ) : sorted.length === 0 ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
+          <div className="fv-fade flex h-full flex-col items-center justify-center gap-2 p-8 text-center">
             <p className="text-[12px] text-foreground/60">
               Ninguna señal coincide con los filtros.
             </p>
           </div>
         ) : (
-          sorted.map((s) => {
+          <div className="fv-stagger">
+          {sorted.map((s) => {
           const color = DIR_COLORS[s.direction];
           const accent =
             s.direction === "bearish"
@@ -259,7 +261,8 @@ function ListView({
               </div>
             </button>
           );
-          })
+          })}
+          </div>
         )}
       </div>
     </>
@@ -301,9 +304,11 @@ function checkpointLabel(horizon: string) {
 }
 
 function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void }) {
-  const [expandedSymbol, setExpandedSymbol] = useState<string | null>(null);
+  // The symbol outlives `open`, so the instrument stays drawn while its panel folds away.
+  const [expansion, setExpansion] = useState<{ symbol: string; open: boolean } | null>(null);
+  const expandedSymbol = expansion?.symbol ?? null;
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="fv-enter flex h-full min-h-0 flex-col">
       <div className="border-b border-foreground/14 px-5 py-3">
         <button
           type="button"
@@ -506,7 +511,7 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
                       {group.tickers.map((t) => {
                         const color = DIR_COLORS[t.direction];
                         const arrow = t.direction === "bullish" ? "↑" : t.direction === "bearish" ? "↓" : "•";
-                        const isExpanded = expandedSymbol === t.symbol;
+                        const isExpanded = expansion?.open === true && expandedSymbol === t.symbol;
                         const hint = tradabilityHint(t);
                         const now =
                           t.liveChangePct != null
@@ -521,7 +526,8 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
                             key={t.symbol}
                             type="button"
                             title={hint.tooltip ? `${base} · ${hint.tooltip}` : base}
-                            onClick={() => setExpandedSymbol(isExpanded ? null : t.symbol)}
+                            aria-expanded={isExpanded}
+                            onClick={() => setExpansion({ symbol: t.symbol, open: !isExpanded })}
                             className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] transition-opacity hover:opacity-70"
                             style={{
                               fontFamily: "var(--fv-font-jetbrains), monospace",
@@ -555,7 +561,8 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
               })
             )}
           </div>
-          {expandedSymbol && (
+          <Collapse open={expansion?.open === true}>
+            {expandedSymbol && (
             <div className="mt-3 rounded-md border border-foreground/14 bg-card p-3">
               {(() => {
                 // The chip's tooltip names the EU-listed equivalent; the expansion
@@ -587,7 +594,8 @@ function DetailView({ signal, onBack }: { signal: GeoSignal; onBack: () => void 
                 </Link>
               </div>
             </div>
-          )}
+            )}
+          </Collapse>
         </div>
 
         <div className="mt-6">

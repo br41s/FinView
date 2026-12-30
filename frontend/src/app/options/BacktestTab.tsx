@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { useState } from "react";
 import {
   CheckCircle2,
   FlaskConical,
@@ -28,7 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { LoadingDots } from "@/components/loading-dots";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -56,7 +57,7 @@ import { PastPerformanceNote } from "@/components/AiDisclaimer";
  */
 
 /** Calibration digest: dedup health + aligned-vs-counter edge per signal type. */
-function CalibrationPanel({ calibration }: { calibration: Calibration }) {
+function CalibrationPanel({ calibration, enters }: { calibration: Calibration; enters: boolean }) {
   const { by_type_alignment, dedup_health } = calibration;
   const worst = Math.max(
     0,
@@ -68,7 +69,7 @@ function CalibrationPanel({ calibration }: { calibration: Calibration }) {
     b && b.accuracy_pct != null ? `${b.accuracy_pct}% (${b.total})` : "—";
 
   return (
-    <Card className="border-dashed">
+    <Card className={`border-dashed ${enters ? "fv-enter" : ""}`}>
       <CardHeader className="pb-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="text-sm">Calibración · últimos {calibration.window_days}d</CardTitle>
@@ -161,6 +162,9 @@ export function BacktestTab({ backtest }: { backtest: Backtest }) {
   // `stats` inside the guards this markup already uses, and cannot narrow a
   // property access across them.
   const { signals, stats, calibration, loading, evaluating, load, evaluate } = backtest;
+  // Results that replace the skeleton arrive one after another; results already loaded
+  // when the tab is opened again come with the tab's own entrance.
+  const [arrives] = useState(stats === null);
 
   return (
           <TabsContent value="backtest" className="space-y-4">
@@ -183,11 +187,18 @@ export function BacktestTab({ backtest }: { backtest: Backtest }) {
               </div>
             </div>
 
-            {calibration && <CalibrationPanel calibration={calibration} />}
+            {calibration && <CalibrationPanel calibration={calibration} enters={arrives} />}
 
-            {loading ? (
-              <div className="flex min-h-[20vh] items-center justify-center">
-                <LoadingDots text="Cargando backtesting" />
+            {/* A refresh keeps the results on screen: the button's spinner says it is running. */}
+            {loading && !stats ? (
+              <div className="space-y-4" aria-busy="true" aria-label="Cargando backtesting">
+                <div className="grid gap-4 sm:grid-cols-3">
+                  {[0, 1, 2].map((i) => (
+                    <Skeleton key={i} className="h-28 rounded-xl" />
+                  ))}
+                </div>
+                <Skeleton className="h-48 rounded-xl" />
+                <Skeleton className="h-64 rounded-xl" />
               </div>
             ) : !stats ? (
               <Card>
@@ -198,7 +209,7 @@ export function BacktestTab({ backtest }: { backtest: Backtest }) {
                 </CardContent>
               </Card>
             ) : (
-              <>
+              <div className={`space-y-4 ${arrives ? "fv-stagger" : ""}`}>
                 {/* Accuracy stats by horizon */}
                 <div className="grid gap-4 sm:grid-cols-3">
                   {(["1d", "3d", "7d"] as const).map((h) => {
@@ -479,7 +490,7 @@ export function BacktestTab({ backtest }: { backtest: Backtest }) {
                     )}
                   </CardContent>
                 </Card>
-              </>
+              </div>
             )}
           </TabsContent>
   );
