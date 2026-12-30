@@ -1,20 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useState } from 'react';
 import { PublicNav } from '@/components/PublicNav';
 import { PublicFooter } from '@/components/PublicFooter';
 import { Collapse } from '@/components/motion/Collapse';
-import { api } from '@/lib/api';
 import { LEGAL } from '@/lib/legal';
 import styles from './pricing.module.css';
 
 // Feature lists state only what the backend enforces (PLAN_LIMITS in
 // backend/services/billing_service.py): an advertised feature that does not
 // exist is misleading advertising, not marketing. The paid plans are not on
-// sale — there is no Stripe account — and the note under the hero says so; the
-// Free limits here must match the table in /legal/condiciones.
+// sale: they carry no price and no button, only "Próximamente"
+// (docs/compliance/planes-de-pago.md says how to bring them back). The Free limits
+// here must match the table in /legal/condiciones.
 const PLANS = [
   {
     tier: 'FREE',
@@ -31,14 +30,11 @@ const PLANS = [
     ],
     cta: 'Crear cuenta gratis',
     href: '/register',
-    priceId: null,
     highlight: false,
   },
   {
     tier: 'PRO',
     name: 'Pro',
-    price: '9,99 €',
-    period: '/mes',
     desc: 'Para el inversor serio que quiere control total sobre su cartera.',
     features: [
       'Hasta 10 cuentas de bróker',
@@ -47,25 +43,17 @@ const PLANS = [
       'FIFO cross-broker automático',
       'Casillas IRPF y exportación CSV',
     ],
-    cta: 'Empezar con Pro',
-    href: '/register?plan=PRO',
-    priceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO || '',
     highlight: true,
   },
   {
     tier: 'UNLIMITED',
     name: 'Unlimited',
-    price: '19,99 €',
-    period: '/mes',
     desc: 'Para asesores y familias que gestionan múltiples carteras.',
     features: [
       'Todo lo de Pro',
       'Cuentas de bróker sin límite',
       'Importaciones sin límite',
     ],
-    cta: 'Empezar con Unlimited',
-    href: '/register?plan=UNLIMITED',
-    priceId: process.env.NEXT_PUBLIC_STRIPE_PRICE_UNLIMITED || '',
     highlight: false,
   },
 ];
@@ -101,44 +89,7 @@ function CheckIcon({ inverted }: { inverted?: boolean }) {
 }
 
 export default function PricingPage() {
-  return (
-    <Suspense fallback={
-      <div className={styles.loading}>
-        <p className={styles.loadingText}>Cargando...</p>
-      </div>
-    }>
-      <PricingContent />
-    </Suspense>
-  );
-}
-
-function PricingContent() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const success = searchParams.get('success');
-  const canceled = searchParams.get('canceled');
-  const [loading, setLoading] = useState<string | null>(null);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
-
-  useEffect(() => {
-    if (!success) return;
-    const t = setTimeout(() => router.push('/dashboard'), 2000);
-    return () => clearTimeout(t);
-  }, [success, router]);
-
-  async function handleCheckout(priceId: string, tier: string, href: string) {
-    if (!priceId) {
-      router.push(href);
-      return;
-    }
-    setLoading(tier);
-    try {
-      const { url } = await api.billing.checkout(priceId);
-      window.location.assign(url);
-    } catch {
-      router.push(href);
-    }
-  }
 
   return (
     <div className={styles.page}>
@@ -155,7 +106,7 @@ function PricingContent() {
           <em className={styles.em}>letra pequeña</em>
         </h1>
         <p className={styles.lead}>
-          Empieza gratis. Actualiza solo si necesitas más. Sin permanencia, sin sorpresas.
+          Empieza gratis. Los planes con más capacidad llegarán más adelante.
         </p>
         <p className={styles.lead} style={{ fontSize: 14 }}>
           Hoy FinView es gratuito: los planes Pro y Unlimited todavía no están a la venta y no te
@@ -164,41 +115,27 @@ function PricingContent() {
         </p>
       </section>
 
-      {/* ── Alerts ── */}
-      {(success || canceled) && (
-        <div className={styles.alertWrap}>
-          {success && <div className={styles.alertSuccess}>¡Suscripción activada! Redirigiendo al panel...</div>}
-          {canceled && <div className={styles.alertCanceled}>Pago cancelado. Puedes elegir un plan cuando quieras.</div>}
-        </div>
-      )}
-
       {/* ── Plans ── */}
       <section className={styles.plansSection}>
         <div className={styles.plansGrid}>
           {PLANS.map((plan) => {
             const isHighlight = plan.highlight;
-            const btnCls = [
-              isHighlight ? styles.planBtnHighlight : styles.planBtn,
-              loading === plan.tier ? styles.planBtnLoading : '',
-            ].filter(Boolean).join(' ');
 
             return (
               <div key={plan.tier} className={isHighlight ? styles.planCardHighlight : styles.planCard}>
-                {isHighlight && <span className={styles.planBadge}>Más popular</span>}
                 <p className={isHighlight ? styles.planNameHighlight : styles.planName}>{plan.name}</p>
                 <div className={styles.planPriceRow}>
-                  <span className={isHighlight ? styles.planPriceHighlight : styles.planPrice}>{plan.price}</span>
-                  <span className={isHighlight ? styles.planPeriodHighlight : styles.planPeriod}>{plan.period}</span>
+                  {plan.price ? (
+                    <>
+                      <span className={styles.planPrice}>{plan.price}</span>
+                      <span className={styles.planPeriod}>{plan.period}</span>
+                    </>
+                  ) : (
+                    <span className={isHighlight ? styles.planSoonHighlight : styles.planSoon}>Próximamente</span>
+                  )}
                 </div>
                 <p className={isHighlight ? styles.planDescHighlight : styles.planDesc}>{plan.desc}</p>
-                <button
-                  type="button"
-                  disabled={loading === plan.tier}
-                  onClick={() => handleCheckout(plan.priceId ?? '', plan.tier, plan.href)}
-                  className={btnCls}
-                >
-                  {loading === plan.tier ? 'Redirigiendo...' : plan.cta}
-                </button>
+                {plan.cta && <Link href={plan.href} className={styles.planBtn}>{plan.cta}</Link>}
                 <ul className={styles.planFeatures}>
                   {plan.features.map((f) => (
                     <li key={f} className={isHighlight ? styles.planFeatureHighlight : styles.planFeature}>

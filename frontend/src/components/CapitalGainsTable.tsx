@@ -22,12 +22,12 @@ function CrossBrokerSection({
   if (lots.length === 0 && adjustments.length === 0) return null;
 
   return (
-    <div className="mt-6 border border-amber-700/40 rounded-lg bg-amber-950/20">
+    <div className="mt-6 border border-(--fv-ochre)/40 rounded-lg bg-(--fv-ochre)/10">
       <button
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="w-full px-4 py-3 flex items-center justify-between text-sm font-medium text-amber-300 transition-colors hover:bg-amber-950/30 rounded-lg"
+        className="w-full px-4 py-3 flex items-center justify-between text-sm font-medium text-(--fv-ochre) transition-colors hover:bg-(--fv-ochre)/10 rounded-lg"
       >
         <span>
           ⚠ FIFO Cruzado — {lots.length} lotes, {adjustments.length} ajuste(s)
@@ -43,7 +43,7 @@ function CrossBrokerSection({
       <Collapse open={open} className="px-4 pb-4 space-y-4">
           {adjustments.length > 0 && (
             <div className="space-y-2">
-              <h4 className="text-xs font-medium text-amber-400">
+              <h4 className="text-xs font-medium text-(--fv-ochre)">
                 Resumen de ajustes
               </h4>
               {adjustments.map((a) => {
@@ -108,7 +108,7 @@ function CrossBrokerSection({
 
           {lots.length > 0 && (
             <div>
-              <h4 className="text-xs font-medium text-amber-400 mb-2">
+              <h4 className="text-xs font-medium text-(--fv-ochre) mb-2">
                 Lotes FIFO cruzado
               </h4>
               {/* Mobile */}
@@ -203,12 +203,12 @@ function AssignmentsSection({
   if (assignments.length === 0) return null;
 
   return (
-    <div className="mt-6 border border-blue-700/40 rounded-lg bg-blue-950/20">
+    <div className="mt-6 border border-border rounded-lg bg-muted/40">
       <button
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="w-full px-4 py-3 flex items-center justify-between text-sm font-medium text-blue-300 transition-colors hover:bg-blue-950/30 rounded-lg"
+        className="w-full px-4 py-3 flex items-center justify-between text-sm font-medium text-foreground transition-colors hover:bg-muted/60 rounded-lg"
       >
         <span>
           ℹ Asignaciones de opciones — {assignments.length} detectada(s)
@@ -222,7 +222,7 @@ function AssignmentsSection({
       </button>
 
       <Collapse open={open} className="px-4 pb-4 space-y-2">
-          <p className="text-xs text-blue-400/80 mb-3">
+          <p className="text-xs text-muted-foreground mb-3">
             Las primas de opciones asignadas están integradas en el coste de
             adquisición de las acciones por IBKR. No generan ganancia/pérdida
             independiente (art. 37.1.n LIRPF).
@@ -253,7 +253,7 @@ function AssignmentsSection({
                 </div>
                 <div>
                   Prima:{" "}
-                  <span className="font-mono text-blue-300">
+                  <span className="font-mono text-foreground">
                     {formatEur(a.premium_eur)}
                   </span>
                   {" → coste base"}

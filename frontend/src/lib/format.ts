@@ -27,9 +27,9 @@ export function formatCurrency(
 
 export function plColor(value: string | number): string {
   const n = typeof value === "string" ? parseFloat(value) : value;
-  if (n > 0) return "text-green-400";
-  if (n < 0) return "text-red-400";
-  return "text-neutral-400";
+  if (n > 0) return "text-(--fv-success)";
+  if (n < 0) return "text-(--fv-danger)";
+  return "text-muted-foreground";
 }
 
 /**

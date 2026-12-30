@@ -41,7 +41,7 @@ const BROKERS: BrokerConfig[] = [
     label: "Trade Republic",
     shortLabel: "TR",
     accept: ".pdf,.csv",
-    color: "bg-neutral-800 hover:bg-neutral-700 border-neutral-600",
+    color: "bg-foreground/5 hover:bg-foreground/10 border-foreground/25",
     multi: false,
   },
   {
@@ -49,7 +49,7 @@ const BROKERS: BrokerConfig[] = [
     label: "DEGIRO",
     shortLabel: "DEGIRO",
     accept: ".pdf",
-    color: "bg-orange-950/50 hover:bg-orange-900/50 border-orange-700/40",
+    color: "bg-orange-500/10 hover:bg-orange-500/20 border-orange-500/40",
     multi: false,
   },
   {
@@ -57,7 +57,7 @@ const BROKERS: BrokerConfig[] = [
     label: "IBKR",
     shortLabel: "IBKR",
     accept: ".csv",
-    color: "bg-red-950/50 hover:bg-red-900/50 border-red-700/40",
+    color: "bg-red-500/10 hover:bg-red-500/20 border-red-500/40",
     multi: false,
   },
   {
@@ -65,7 +65,7 @@ const BROKERS: BrokerConfig[] = [
     label: "ING",
     shortLabel: "ING",
     accept: ".pdf",
-    color: "bg-orange-950/40 hover:bg-orange-900/40 border-orange-600/30",
+    color: "bg-orange-500/10 hover:bg-orange-500/20 border-orange-500/40",
     multi: false,
   },
   {
@@ -73,7 +73,7 @@ const BROKERS: BrokerConfig[] = [
     label: "BBVA",
     shortLabel: "BBVA",
     accept: ".pdf",
-    color: "bg-blue-950/50 hover:bg-blue-900/50 border-blue-700/40",
+    color: "bg-blue-500/10 hover:bg-blue-500/20 border-blue-500/40",
     multi: true,
   },
   {
@@ -81,7 +81,7 @@ const BROKERS: BrokerConfig[] = [
     label: "eToro",
     shortLabel: "eToro",
     accept: ".xlsx",
-    color: "bg-green-950/50 hover:bg-green-900/50 border-green-700/40",
+    color: "bg-green-500/10 hover:bg-green-500/20 border-green-500/40",
     multi: false,
   },
 ];
@@ -171,14 +171,14 @@ function IssueCard({
     issue.status === "dismissed";
   const needsInput = issue.status === "needs_input" && ACTIONABLE_TYPES.has(issue.issue_type);
 
-  let colorClass = "bg-blue-500/10 border border-blue-500/20 text-blue-300";
+  let colorClass = "bg-muted/40 border border-border text-foreground";
   let IssueIcon = Info;
   if (isSettled) {
-    colorClass = "bg-green-500/10 border border-green-500/20 text-green-300";
+    colorClass = "bg-(--fv-success)/10 border border-(--fv-success)/30 text-(--fv-success)";
     IssueIcon = CheckCircle2;
   } else if (issue.severity === "warning" || needsInput) {
     colorClass =
-      "bg-yellow-500/10 border border-yellow-500/20 text-yellow-300";
+      "bg-(--fv-ochre)/10 border border-(--fv-ochre)/30 text-(--fv-ochre)";
     IssueIcon = AlertTriangle;
   }
 
@@ -204,7 +204,7 @@ function IssueCard({
   const inputCls =
     "text-xs bg-background border border-input rounded px-2 py-1 text-foreground focus:outline-none focus:ring-1 focus:ring-ring";
   const applyBtnCls =
-    "text-xs bg-yellow-600/20 hover:bg-yellow-600/30 border border-yellow-600/40 rounded px-2 py-1 disabled:opacity-50 transition-colors";
+    "text-xs bg-(--fv-ochre)/15 hover:bg-(--fv-ochre)/25 border border-(--fv-ochre)/40 rounded px-2 py-1 disabled:opacity-50 transition-colors";
   const dismissBtnCls =
     "text-xs text-muted-foreground hover:text-foreground px-2 py-1 transition-colors";
 
@@ -220,12 +220,12 @@ function IssueCard({
           <span className="text-muted-foreground italic ml-1">(ignorado)</span>
         )}
         {issue.status === "resolved" && (
-          <span className="text-green-400 italic ml-1">(resuelto)</span>
+          <span className="text-(--fv-success) italic ml-1">(resuelto)</span>
         )}
       </span>
       <p className="mt-0.5 text-muted-foreground">{issue.description}</p>
       {issue.auto_resolution && (
-        <p className="mt-0.5 italic text-green-400/70">
+        <p className="mt-0.5 italic text-(--fv-success)">
           {issue.auto_resolution}
         </p>
       )}
@@ -740,14 +740,14 @@ export function FileUpload({ onImported }: FileUploadProps) {
         </div>
 
         {(result?.status === "success" || result?.status === "replaced") && (
-          <div className="fv-enter mt-4 p-4 bg-green-500/10 border border-green-500/20 rounded-lg text-sm">
-            <p className="text-green-400 font-medium flex items-center justify-center gap-2">
+          <div className="fv-enter mt-4 p-4 bg-(--fv-success)/10 border border-(--fv-success)/30 rounded-lg text-sm">
+            <p className="text-(--fv-success) font-medium flex items-center justify-center gap-2">
               <CheckCircle2 className="h-4 w-4" />
               {result.status === "replaced" ? "Reemplazado" : "Importado"} — Año
               fiscal {result.fiscal_year}
             </p>
             {result.status === "replaced" && result.message && (
-              <p className="mt-1 text-yellow-400/80 text-xs">
+              <p className="mt-1 text-(--fv-ochre) text-xs">
                 {result.message}
               </p>
             )}
@@ -760,7 +760,7 @@ export function FileUpload({ onImported }: FileUploadProps) {
               </div>
             )}
             {result.issues && result.issues.length > 0 && (
-              <div className="mt-3 border-t border-green-500/20 pt-3">
+              <div className="mt-3 border-t border-(--fv-success)/30 pt-3">
                 <p className="text-xs font-medium text-muted-foreground mb-2">
                   Supervisor de datos — {result.issues.length} aviso
                   {result.issues.length === 1 ? "" : "s"}
@@ -780,7 +780,7 @@ export function FileUpload({ onImported }: FileUploadProps) {
         )}
 
         {result?.status === "duplicate" && (
-          <p className="fv-enter mt-4 text-yellow-400 text-sm flex items-center justify-center gap-2">
+          <p className="fv-enter mt-4 text-(--fv-ochre) text-sm flex items-center justify-center gap-2">
             <AlertTriangle className="h-4 w-4" />
             {result.message}
           </p>

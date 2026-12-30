@@ -4,7 +4,6 @@ import { Fragment } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  ChevronRight,
   EyeOff,
   Pause,
   Play,
@@ -13,10 +12,12 @@ import {
 } from "lucide-react";
 
 import { fmt, fmtDateTime } from "@/lib/format";
+import { SM_UP, useMediaQuery } from "@/hooks/use-media-query";
 import type { WatchlistRow } from "@/lib/optionsWatchlistRows";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ExpandButton } from "@/components/ExpandButton";
 import { Collapse, CollapseRow } from "@/components/motion/Collapse";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -92,9 +93,6 @@ function ivHvLabel(s?: Snapshot): { label: string; variant: "destructive" | "sec
   return { label: "IV normal", variant: "outline" };
 }
 
-const CHEVRON =
-  "h-4 w-4 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none";
-
 /** The card that is coming: its heading, the add box and a few rows. */
 function WatchlistSkeleton() {
   return (
@@ -137,6 +135,8 @@ export function WatchlistTab({
   onHidePosition,
   onRemoveTicker,
 }: WatchlistTabProps) {
+  // Both layouts are in the page; only the visible one mounts the detail, which fetches.
+  const isWide = useMediaQuery(SM_UP);
   const heldCount = rows.filter((r) => r.lots.length > 0).length;
 
   // Held tickers auto-sync back into the watchlist on the next load, so plain
@@ -301,8 +301,10 @@ export function WatchlistTab({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex min-w-0 items-center gap-2">
-                            <ChevronRight
-                              className={`${CHEVRON} shrink-0 ${isExpanded ? "rotate-90" : ""}`}
+                            <ExpandButton
+                              name={w.ticker}
+                              expanded={isExpanded}
+                              onToggle={() => onExpandedTickerChange(isExpanded ? null : w.ticker)}
                             />
                             <span className="font-medium">{w.ticker}</span>
                             {held && (
@@ -387,7 +389,7 @@ export function WatchlistTab({
                           </span>
                         </div>
                       </div>
-                      <Collapse open={isExpanded}>
+                      <Collapse open={isExpanded && !isWide}>
                         <div className="space-y-3 border-t bg-muted/30 p-3 pl-9 text-sm">
                           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                             <span>{w.name || "—"}</span>
@@ -465,7 +467,11 @@ export function WatchlistTab({
                           }
                         >
                           <TableCell className="w-8 pr-0">
-                            <ChevronRight className={`${CHEVRON} ${isExpanded ? "rotate-90" : ""}`} />
+                            <ExpandButton
+                              name={w.ticker}
+                              expanded={isExpanded}
+                              onToggle={() => onExpandedTickerChange(isExpanded ? null : w.ticker)}
+                            />
                           </TableCell>
                           <TableCell className="font-medium">
                             <span className="flex items-center gap-2">
@@ -515,7 +521,7 @@ export function WatchlistTab({
                             {renderRemoveButton(w, held)}
                           </TableCell>
                         </TableRow>
-                        <CollapseRow open={isExpanded} colSpan={8}>
+                        <CollapseRow open={isExpanded && isWide} colSpan={8}>
                           <div className="space-y-3 bg-muted/30 p-4">
                             {lots.length > 0 && (
                               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">

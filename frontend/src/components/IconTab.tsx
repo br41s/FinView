@@ -24,7 +24,7 @@ export function IconTab({
   return (
     <TabsTrigger value={value} title={label} onClick={onClick} className="group/icon-tab">
       <Icon className="h-4 w-4" />
-      <span className="sr-only group-data-active/icon-tab:not-sr-only sm:not-sr-only">{label}</span>
+      <span className="sr-only group-data-active/icon-tab:not-sr-only sm:not-sr-only sm:whitespace-nowrap">{label}</span>
       {children}
     </TabsTrigger>
   );

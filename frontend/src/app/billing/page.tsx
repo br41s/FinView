@@ -203,7 +203,7 @@ function BillingContent() {
               ) : (
                 <Button onClick={() => router.push("/pricing")}>
                   <Sparkles className="mr-2 h-4 w-4" />
-                  Mejorar plan
+                  Ver planes
                 </Button>
               )}
             </div>

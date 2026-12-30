@@ -24,6 +24,9 @@ Default is `system`; `ThemeToggle` in the header makes it an explicit choice.
   `text-foreground/N`, never a hex alpha suffix: `"var(--x)" + "1A"` is invalid CSS and
   silently drops the colour. Ideas hardcoded its light palette until 2026-10-02 and
   stayed light in dark mode.
+- In Tailwind a token is `text-(--fv-success)`, `bg-(--fv-ochre)/10`: gains, losses and notices use those, not
+  `text-green-400`, which is unreadable on the light theme. Only a broker's own hue is a palette colour, with a
+  shade per theme (`text-blue-700 dark:text-blue-400`).
 
 ## Motion
 
@@ -44,6 +47,12 @@ One vocabulary, in `globals.css` («Motion») and `components/motion/`; no anima
   `AnimatedNumber` and `Collapse` drop theirs once played; do the same for anything inside a sortable row.
 - Nothing waits for an animation: 120-400 ms, no delay before content past 280 ms.
 - `prefers-reduced-motion` is handled in that block for all of the above. A new keyframe goes there too.
+
+## Two layouts, one fetch
+
+Phone cards and desktop tables are both in the page and CSS hides one, so a component that fetches
+(`OpcionesTab`) mounts twice. Gate it with `useMediaQuery(SM_UP)`. Rows that open on a click also need
+`ExpandButton`, the keyboard way in.
 
 ## Page header and footer
 
@@ -150,7 +159,7 @@ Attribution logo on (Apache-2.0). Theme-aware via next-themes (canvas can't read
 
 - **Data**: `GET /charts/price-history?ticker=&period=` (charts.py) — daily OHLC from
   yfinance, period whitelisted {6mo,1y,2y,5y,10y,max}, best-effort (returns `[]` on any
-  failure → caller hides the chart). Read-only; never touches FIFO/transactions.
+  failure → the caller keeps `ChartScopes` and shows `NoPrices`: the period buttons are the way out). Read-only; never touches FIFO/transactions.
 - **lib/chartMarkers.ts**: `executionMarkers(txs)` (BUY ▲ / SELL ▼ / DIVIDEND ●, same-day
   same-type collapsed into one marker labelled with the count)
   + `CHART_SCOPES` (1D / 1W / 1M / 1A / 5A / MAX, client-side slicing).
@@ -504,7 +513,7 @@ del …". Phase 2 has begun: the daily move and the last 30 days' events are rea
 ## What the vitest suite covers
 
 `src/lib/`
-(`aiExposure`, `brokerSync`, `exposure`, `optionsWatchlistSync`, `optionsWatchlistRows`, `portfolioPrices`, `portfolioValues`, `positionsView`, `apiError`, `bestEffort`,
+(`aiExposure`, `brokerSync`, `expandedRow`, `exposure`, `geoView`, `optionsWatchlistSync`, `optionsWatchlistRows`, `portfolioPrices`, `portfolioValues`, `positionsView`, `apiError`, `bestEffort`,
 `format`, `geoHealth`, `geo` — accuracy line, tradability hint, scope label, chained thesis, tier grouping, ladder badge)
 plus `src/app/zonas-clave/zonas.test.ts` (scopes, search and analysis merging), `src/app/blog/posts.test.ts`, `src/app/options/optionsData.test.ts` (the options
 page's state reducer), `src/game/garden/` (the rules of the landing page's garden game) and

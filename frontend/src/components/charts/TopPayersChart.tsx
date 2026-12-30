@@ -31,7 +31,7 @@ export function TopPayersChart({ data }: Readonly<{ data: TopDividendPayer[] }>)
             type="category"
             dataKey="name"
             width={150}
-            tick={{ fill: "#ccc", fontSize: 11 }}
+            tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
           />
           <Tooltip
             contentStyle={{ backgroundColor: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8 }}

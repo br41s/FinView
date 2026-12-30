@@ -45,11 +45,9 @@ con lo que implican para que quien revise el cumplimiento sepa que fueron elecci
 
 ## Decisiones de producto
 
-- [ ] **`/pricing` sigue mostrando Pro (9,99 €) y Unlimited (19,99 €)** con sus botones,
-      que hoy solo llevan al registro gratuito. Se añadió un aviso de que no están a la
-      venta. Si no se va a vender, lo coherente es retirar esas dos tarjetas o marcarlas
-      como "Próximamente"; no se ha hecho porque cambia la página de forma visible.
-- [ ] La página `/billing` se llama "Facturación" y ofrece "Mejorar plan". Los documentos
+- [x] **`/pricing` ya no enseña precios** (2026-12-30, decisión del titular): Pro y Unlimited
+      aparecen como «Próximamente», sin importe ni botón.
+- [ ] La página `/billing` se llama "Facturación" y ofrece "Ver planes". Los documentos
       remiten a *Facturación › Cuenta* para descargar y borrar datos. Renombrarla a "Cuenta"
       sería más claro.
 

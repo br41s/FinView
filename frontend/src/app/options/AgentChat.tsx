@@ -112,7 +112,7 @@ export function AgentChat() {
             }
           }}
         />
-        <Button size="sm" disabled={loading || !input.trim()} onClick={sendMessage}>
+        <Button size="sm" aria-label="Enviar" disabled={loading || !input.trim()} onClick={sendMessage}>
           <Send className="h-4 w-4" />
         </Button>
       </div>

@@ -178,7 +178,7 @@ export function CompanyDividendsChart({
               >
                 <span
                   className="w-3 h-0.75 rounded-full shrink-0 transition-colors"
-                  style={{ backgroundColor: on ? l.color : "#555" }}
+                  style={{ backgroundColor: on ? l.color : "var(--border)" }}
                 />
                 <span
                   className="text-[11px] font-mono truncate transition-colors"
@@ -201,14 +201,14 @@ export function CompanyDividendsChart({
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
               <XAxis
                 dataKey="year"
-                tick={{ fill: "#ccc", fontSize: 12 }}
-                axisLine={{ stroke: "#555" }}
+                tick={{ fill: "var(--muted-foreground)", fontSize: 12 }}
+                axisLine={{ stroke: "var(--border)" }}
                 interval={0}
               />
               <YAxis
                 orientation="right"
                 tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                axisLine={{ stroke: "#555" }}
+                axisLine={{ stroke: "var(--border)" }}
                 tickFormatter={(v: number) =>
                   v >= 1000 ? `${(v / 1000).toFixed(1)}k` : String(v)
                 }

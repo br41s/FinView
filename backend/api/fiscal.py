@@ -577,7 +577,7 @@ def fx_rate(user: CurrentUser, currency: str, on: str):
 
     rate = get_rate(currency.upper(), on)
     if rate is None:
-        raise HTTPException(404, f"No cached ECB rate for {currency} on {on}")
+        raise HTTPException(404, f"No hay tipo de cambio del BCE guardado para {currency} el {on}")
     return {"currency": currency.upper(), "date": on, "rate": float(rate), "source": "ECB"}
 
 
@@ -814,14 +814,14 @@ def upsert_fiscal_profile(
 ):
     """Create or update the taxpayer profile for the year."""
     if body.disability not in (None, "general", "severe"):
-        raise HTTPException(422, "disability must be null, 'general' or 'severe'")
+        raise HTTPException(422, "El grado de discapacidad debe ser null, 'general' o 'severe'")
     if body.disability is not None and not body.health_data_consent:
         raise HTTPException(
             status_code=422,
             detail="Para guardar el grado de discapacidad necesitamos tu consentimiento expreso",
         )
     if body.prior_rcm_loss < 0 or body.prior_gp_loss < 0:
-        raise HTTPException(422, "prior losses must be ≥ 0 (enter as positive magnitudes)")
+        raise HTTPException(422, "Las pérdidas de años anteriores se escriben en positivo")
     p = (
         db.query(FiscalProfile)
         .filter(FiscalProfile.user_id == user.id, FiscalProfile.fiscal_year == fiscal_year)
@@ -872,10 +872,10 @@ def list_manual_income(db: DbSession, user: CurrentUser, fiscal_year: int):
 def create_manual_income(db: DbSession, user: CurrentUser, body: ManualSavingsIncomeIn):
     if body.category not in _MANUAL_CATEGORIES:
         raise HTTPException(
-            422, "category must be 'INTEREST', 'DIVIDEND', 'GAIN' or 'LOSS'"
+            422, "La categoría debe ser 'INTEREST', 'DIVIDEND', 'GAIN' o 'LOSS'"
         )
     if body.amount_eur < 0 or body.withholding_eur < 0:
-        raise HTTPException(422, "amount_eur and withholding_eur must be ≥ 0")
+        raise HTTPException(422, "El importe y la retención no pueden ser negativos")
     m = ManualSavingsIncome(
         user_id=user.id,
         fiscal_year=body.fiscal_year,
@@ -898,7 +898,7 @@ def delete_manual_income(db: DbSession, user: CurrentUser, entry_id: int):
         .first()
     )
     if m is None:
-        raise HTTPException(404, "Manual income entry not found")
+        raise HTTPException(404, "Ingreso no encontrado")
     db.delete(m)
     db.commit()
     return {"status": "deleted", "id": entry_id}

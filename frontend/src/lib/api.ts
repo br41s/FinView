@@ -707,9 +707,9 @@ export const api = {
 
   // Accounts
   accounts: {
-    list: () => fetchJSON("/accounts/"),
+    list: () => fetchJSON("/accounts"),
     create: (data: { broker: string; account_id: string; name?: string; currency?: string }) =>
-      send("POST", "/accounts/", data),
+      send("POST", "/accounts", data),
     update: (id: number, data: { name?: string; currency?: string }) =>
       send("PATCH", `/accounts/${id}`, data),
     delete: async (id: number) => {
@@ -939,7 +939,7 @@ export const api = {
 
   // Alternative investments (private banking)
   altInvestments: {
-    list: () => fetchJSON<AltInvestment[]>("/alt-investments/"),
+    list: () => fetchJSON<AltInvestment[]>("/alt-investments"),
     summary: () => fetchJSON<AltSummary>("/alt-investments/summary"),
     search: (params: AltCatalogQuery) =>
       fetchJSON<AltCatalogResult[]>(
@@ -951,7 +951,7 @@ export const api = {
           limit: 20,
         })}`,
       ),
-    create: (data: AltInvestmentInput) => send<AltInvestment>("POST", "/alt-investments/", data),
+    create: (data: AltInvestmentInput) => send<AltInvestment>("POST", "/alt-investments", data),
     update: (id: number, data: Partial<AltInvestmentInput>) =>
       send<AltInvestment>("PATCH", `/alt-investments/${id}`, data),
     delete: async (id: number) => {

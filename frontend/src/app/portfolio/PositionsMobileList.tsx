@@ -1,5 +1,6 @@
 "use client";
 
+import { ExpandButton } from "@/components/ExpandButton";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { Collapse } from "@/components/motion/Collapse";
 import { useFlipRows } from "@/components/motion/useFlipRows";
@@ -8,7 +9,6 @@ import { Badge } from "@/components/ui/badge";
 import { fmt } from "@/lib/format";
 
 import {
-  ExpandButton,
   GeoBadge,
   plClassOf,
   PlAmount,

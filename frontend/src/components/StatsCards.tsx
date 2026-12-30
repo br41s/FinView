@@ -76,8 +76,15 @@ function ForeignWithholdingsCard({
       if (ref.current && !ref.current.contains(e.target as Node))
         setOpen(false);
     }
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
     document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleClick);
+      document.removeEventListener("keydown", handleKey);
+    };
   }, [open]);
 
   return (
@@ -87,7 +94,7 @@ function ForeignWithholdingsCard({
         <p className="text-xs text-muted-foreground uppercase tracking-wide mb-1">
           Retenciones en origen
         </p>
-        <p className="text-xl font-semibold text-amber-400 fv-sensitive">
+        <p className="text-xl font-semibold text-(--fv-ochre) fv-sensitive">
           <AnimatedNumber value={total} format={eur} />
         </p>
         {foreign.length > 0 && (
@@ -122,7 +129,7 @@ function ForeignWithholdingsCard({
                     >
                       <div className="flex justify-between text-sm">
                         <span className="font-medium">{w.country}</span>
-                        <span className="text-amber-400">
+                        <span className="text-(--fv-ochre)">
                           {formatEur(w.withholding)}
                         </span>
                       </div>
@@ -194,18 +201,18 @@ export function StatsCards({
       <StatCard
         label="Retención ES (19%)"
         value={spanishTotal}
-        className="text-orange-400"
+        className="text-(--fv-ochre)"
       />
       <ForeignWithholdingsCard withholdings={withholdings} />
       <StatCard
         label="Ganancias"
         value={Number.parseFloat(stats.total_gains_eur)}
-        className="text-green-400"
+        className="text-(--fv-success)"
       />
       <StatCard
         label="Pérdidas"
         value={Number.parseFloat(stats.total_losses_eur)}
-        className="text-red-400"
+        className="text-(--fv-danger)"
       />
       <StatCard
         label="P&L neto"

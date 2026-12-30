@@ -33,7 +33,7 @@ export function CapitalGainsChart({ data }: Readonly<{ data: CapitalGainsBreakdo
             type="category"
             dataKey="name"
             width={150}
-            tick={{ fill: "#ccc", fontSize: 11 }}
+            tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
           />
           <Tooltip
             contentStyle={{ backgroundColor: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8 }}
@@ -41,7 +41,7 @@ export function CapitalGainsChart({ data }: Readonly<{ data: CapitalGainsBreakdo
             labelFormatter={(_, payload) => payload?.[0]?.payload?.fullName ?? ""}
             labelStyle={{ color: "var(--foreground)" }}
           />
-          <ReferenceLine x={0} stroke="#555" />
+          <ReferenceLine x={0} stroke="var(--border)" />
           <Bar dataKey="Ganancias" fill="#10b981" radius={[0, 4, 4, 0]} />
           <Bar dataKey="Pérdidas" fill="#ef4444" radius={[0, 4, 4, 0]} />
         </BarChart>

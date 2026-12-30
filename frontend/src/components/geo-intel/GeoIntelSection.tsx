@@ -20,7 +20,9 @@ const GeoMap = dynamic(() => import("./GeoMap").then((m) => m.GeoMap), { loading
 export function GeoIntelSection() {
   const { privacy, togglePrivacy } = usePrivacyToggle();
   const [signals, setSignals] = useState<GeoSignal[]>([]);
-  const [selected, setSelected] = useState<GeoSignal | null>(null);
+  const [picked, setSelected] = useState<GeoSignal | null>(null);
+  // The panel follows the refresh: the picked signal as the latest answer has it.
+  const selected = picked && (signals.find((s) => s.id === picked.id) ?? picked);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
   const [categories, setCategories] = useState<GeoSignal["category"][]>(CATEGORIES);
   const [direction, setDirection] = useState<DirectionFilter>("all");

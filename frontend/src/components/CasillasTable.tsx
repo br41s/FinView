@@ -105,7 +105,7 @@ function CountryAnalysis({
                   <span className="text-muted-foreground">
                     Retención origen
                   </span>
-                  <p className="text-amber-400 font-mono">
+                  <p className="text-(--fv-ochre) font-mono">
                     {formatEur(withholding)}
                   </p>
                 </div>
@@ -113,7 +113,7 @@ function CountryAnalysis({
                   <span className="text-muted-foreground">
                     Deducible (cas. 588)
                   </span>
-                  <p className="text-green-400 font-mono">
+                  <p className="text-(--fv-success) font-mono">
                     {formatEur(deductible)}
                   </p>
                 </div>
@@ -122,7 +122,7 @@ function CountryAnalysis({
                     <span className="text-muted-foreground">
                       Exceso reclamable
                     </span>
-                    <p className="text-red-400 font-mono">
+                    <p className="text-(--fv-danger) font-mono">
                       {formatEur(excess)}
                     </p>
                   </div>
@@ -213,7 +213,7 @@ function CasillasSection({
                       {showCrossBroker &&
                         c.fifo_adjustment_eur &&
                         Number(c.fifo_adjustment_eur) !== 0 && (
-                          <span className="mt-1 block text-xs text-amber-400">
+                          <span className="mt-1 block text-xs text-(--fv-ochre)">
                             ⚠ Incluye ajuste FIFO cruzado:{" "}
                             {Number(c.fifo_adjustment_eur) > 0 ? "+" : ""}
                             {formatEur(c.fifo_adjustment_eur)} (diferencia entre FIFO
@@ -264,7 +264,7 @@ function CasillasSection({
                           {showCrossBroker &&
                             c.fifo_adjustment_eur &&
                             Number(c.fifo_adjustment_eur) !== 0 && (
-                              <span className="block text-xs text-amber-400 mt-1">
+                              <span className="block text-xs text-(--fv-ochre) mt-1">
                                 ⚠ Incluye ajuste FIFO cruzado:{" "}
                                 {Number(c.fifo_adjustment_eur) > 0 ? "+" : ""}
                                 {formatEur(c.fifo_adjustment_eur)} (diferencia

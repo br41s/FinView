@@ -414,8 +414,8 @@ export function Watchlist() {
                 change === null
                   ? "text-muted-foreground"
                   : change >= 0
-                    ? "text-green-400"
-                    : "text-red-400";
+                    ? "text-(--fv-success)"
+                    : "text-(--fv-danger)";
               return (
                 <li
                   key={item.id}

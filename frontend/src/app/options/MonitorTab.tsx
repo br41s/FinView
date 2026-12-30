@@ -5,7 +5,9 @@ import { Fragment, useState } from "react";
 import { Activity, AlertCircle, Bell, Globe, Target, Zap } from "lucide-react";
 
 import type { TechnicalSignal } from "@/lib/api";
+import { expandedRowId } from "@/lib/expandedRow";
 import { fmt, fmtDateTime } from "@/lib/format";
+import { SM_UP, useMediaQuery } from "@/hooks/use-media-query";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -69,6 +71,8 @@ function TickerLinks({
   return (
     <div className="flex flex-wrap items-center gap-1">
       <button
+        type="button"
+        aria-expanded={expanded}
         onClick={() => onExpandedTickerChange(expanded ? null : ticker)}
         title={expanded ? "Ocultar la cadena de opciones" : "Ver la cadena de opciones aquí"}
         className={[
@@ -121,6 +125,9 @@ export function AlertsPanel({
   geoTickers,
   className,
 }: PanelExpansionProps & PanelClassName & { alerts: Alert[]; onAckAlert: (id: number) => void }) {
+  const isWide = useMediaQuery(SM_UP);
+  const [clickedId, setClickedId] = useState<number | null>(null);
+  const openId = expandedRowId(alerts, expandedTicker, clickedId);
   return (
     <Card className={className}>
       <CardContent className="p-0">
@@ -132,7 +139,7 @@ export function AlertsPanel({
             <div className="divide-y sm:hidden">
               {alerts.map((a) => {
                 const tickerUp = a.ticker.toUpperCase();
-                const isAlertExpanded = expandedTicker === tickerUp;
+                const isAlertExpanded = openId === a.id;
                 return (
                   <div key={a.id} className={`flex flex-col gap-1.5 p-3 transition-opacity duration-300 ${a.acknowledged ? "opacity-50" : ""}`}>
                     <div className="flex flex-wrap items-center gap-2">
@@ -150,13 +157,16 @@ export function AlertsPanel({
                         ticker={tickerUp}
                         expanded={isAlertExpanded}
                         geoTickers={geoTickers}
-                        onExpandedTickerChange={onExpandedTickerChange}
+                        onExpandedTickerChange={(ticker) => {
+                          setClickedId(a.id);
+                          onExpandedTickerChange(ticker);
+                        }}
                       />
                       {!a.acknowledged && (
                         <Button variant="ghost" size="sm" className="h-7 shrink-0 text-xs" onClick={() => onAckAlert(a.id)}>Ack</Button>
                       )}
                     </div>
-                    <Collapse open={isAlertExpanded}>
+                    <Collapse open={isAlertExpanded && !isWide}>
                       <div className="mt-2 border-t pt-2">
                         <OpcionesTab symbol={tickerUp} />
                       </div>
@@ -181,7 +191,7 @@ export function AlertsPanel({
               <TableBody>
                 {alerts.map((a) => {
                   const tickerUp = a.ticker.toUpperCase();
-                  const isAlertExpanded = expandedTicker === tickerUp;
+                  const isAlertExpanded = openId === a.id;
                   return (
                     <Fragment key={a.id}>
                       <TableRow className={`transition-[opacity,background-color] duration-200 ${a.acknowledged ? "opacity-50" : ""}`}>
@@ -195,14 +205,17 @@ export function AlertsPanel({
                             ticker={tickerUp}
                             expanded={isAlertExpanded}
                             geoTickers={geoTickers}
-                            onExpandedTickerChange={onExpandedTickerChange}
+                            onExpandedTickerChange={(ticker) => {
+                              setClickedId(a.id);
+                              onExpandedTickerChange(ticker);
+                            }}
                           />
                         </TableCell>
                         <TableCell className="text-right">
                           {!a.acknowledged && <Button variant="ghost" size="sm" onClick={() => onAckAlert(a.id)}>Ack</Button>}
                         </TableCell>
                       </TableRow>
-                      <CollapseRow open={isAlertExpanded} colSpan={7}>
+                      <CollapseRow open={isAlertExpanded && isWide} colSpan={7}>
                         <div className="bg-muted/30 p-4">
                           <OpcionesTab symbol={tickerUp} />
                         </div>
@@ -294,6 +307,9 @@ export function TechnicalSignalsPanel({
   geoTickers,
   className,
 }: PanelExpansionProps & PanelClassName & { signals: TechnicalSignal[] }) {
+  const isWide = useMediaQuery(SM_UP);
+  const [clickedId, setClickedId] = useState<number | null>(null);
+  const openId = expandedRowId(signals, expandedTicker, clickedId);
   return (
     <Card className={className}>
       <CardContent className="p-0">
@@ -307,7 +323,7 @@ export function TechnicalSignalsPanel({
             {/* Mobile */}
             <div className="divide-y sm:hidden">
               {signals.map((s) => {
-                const isExpanded = expandedTicker === s.ticker;
+                const isExpanded = openId === s.id;
                 return (
                   <div key={s.id} className="flex flex-col gap-1.5 p-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -336,9 +352,12 @@ export function TechnicalSignalsPanel({
                       ticker={s.ticker}
                       expanded={isExpanded}
                       geoTickers={geoTickers}
-                      onExpandedTickerChange={onExpandedTickerChange}
+                      onExpandedTickerChange={(ticker) => {
+                        setClickedId(s.id);
+                        onExpandedTickerChange(ticker);
+                      }}
                     />
-                    <Collapse open={isExpanded}>
+                    <Collapse open={isExpanded && !isWide}>
                       <div className="mt-2 border-t pt-2">
                         <OpcionesTab symbol={s.ticker} />
                       </div>
@@ -363,7 +382,7 @@ export function TechnicalSignalsPanel({
               </TableHeader>
               <TableBody>
                 {signals.map((s) => {
-                  const isExpanded = expandedTicker === s.ticker;
+                  const isExpanded = openId === s.id;
                   return (
                     <Fragment key={s.id}>
                       <TableRow className={s.alerted ? "" : "opacity-60"}>
@@ -394,11 +413,14 @@ export function TechnicalSignalsPanel({
                             ticker={s.ticker}
                             expanded={isExpanded}
                             geoTickers={geoTickers}
-                            onExpandedTickerChange={onExpandedTickerChange}
+                            onExpandedTickerChange={(ticker) => {
+                              setClickedId(s.id);
+                              onExpandedTickerChange(ticker);
+                            }}
                           />
                         </TableCell>
                       </TableRow>
-                      <CollapseRow open={isExpanded} colSpan={8}>
+                      <CollapseRow open={isExpanded && isWide} colSpan={8}>
                         <div className="bg-muted/30 p-4">
                           <OpcionesTab symbol={s.ticker} />
                         </div>

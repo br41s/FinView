@@ -67,9 +67,9 @@ describe("sparkPoints", () => {
 
 describe("changeClass", () => {
   it("uses plColor for numbers", () => {
-    expect(changeClass(1.2)).toBe("text-green-400");
-    expect(changeClass(-0.45)).toBe("text-red-400");
-    expect(changeClass(0)).toBe("text-neutral-400");
+    expect(changeClass(1.2)).toBe("text-(--fv-success)");
+    expect(changeClass(-0.45)).toBe("text-(--fv-danger)");
+    expect(changeClass(0)).toBe("text-muted-foreground");
   });
 
   it("returns muted for null", () => {

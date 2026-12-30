@@ -148,5 +148,5 @@ def position_detail(isin: str, db: DbSession, user: CurrentUser):
     """Detailed view of a single position (lots, history, per-account breakdown)."""
     detail = get_position_detail(db, isin, user.id)
     if not detail:
-        raise HTTPException(404, "No open position for this ISIN")
+        raise HTTPException(404, "No hay ninguna posición abierta con este ISIN")
     return detail

@@ -160,9 +160,9 @@ def _to_out(inv: AltInvestment) -> AltInvestmentOut:
 
 def _validate_enums(type_: str | None, status_: str | None) -> None:
     if type_ is not None and type_ not in _TYPES:
-        raise HTTPException(400, f"Invalid type. Must be one of: {sorted(_TYPES)}")
+        raise HTTPException(400, f"Tipo no válido. Debe ser uno de: {sorted(_TYPES)}")
     if status_ is not None and status_ not in _STATUSES:
-        raise HTTPException(400, f"Invalid status. Must be one of: {sorted(_STATUSES)}")
+        raise HTTPException(400, f"Estado no válido. Debe ser uno de: {sorted(_STATUSES)}")
 
 
 def _allocation(items: list[AltInvestment], key) -> list[AltAllocationSlice]:
@@ -249,13 +249,16 @@ def search_catalog_endpoint(
     from backend.services.cnmv_catalog import search_catalog
 
     if type is not None and type not in _TYPES:
-        raise HTTPException(400, f"Invalid type. Must be one of: {sorted(_TYPES)}")
+        raise HTTPException(400, f"Tipo no válido. Debe ser uno de: {sorted(_TYPES)}")
     return search_catalog(
         db, q, type_filter=type, min_fund_size=min_fund_size,
         max_fund_size=max_fund_size, sort=sort, limit=min(limit, 50),
     )
 
 
+@router.post(
+    "", response_model=AltInvestmentOut, status_code=status.HTTP_201_CREATED, include_in_schema=False
+)
 @router.post("/", response_model=AltInvestmentOut, status_code=status.HTTP_201_CREATED)
 def create_alt_investment(data: AltInvestmentCreate, db: DbSession, user: CurrentUser):
     """Create a new alternative-investment position."""
@@ -293,7 +296,7 @@ def update_alt_investment(
         .first()
     )
     if not inv:
-        raise HTTPException(404, "Alt investment not found")
+        raise HTTPException(404, "Inversión no encontrada")
 
     _validate_enums(data.type, data.status)
     for field, value in data.model_dump(exclude_unset=True).items():
@@ -313,6 +316,6 @@ def delete_alt_investment(inv_id: int, db: DbSession, user: CurrentUser):
         .first()
     )
     if not inv:
-        raise HTTPException(404, "Alt investment not found")
+        raise HTTPException(404, "Inversión no encontrada")
     db.delete(inv)
     db.commit()
