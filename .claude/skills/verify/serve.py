@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -58,13 +58,19 @@ PRICES = [
     ("DE0007236101", "SIE.DE", "EUR", "230", "228"),
     ("ES0105046017", "AENA.MC", "EUR", "25", "25"),
 ]
+# What Yahoo would say of the dividends: (days ago, amount per share, currency), oldest first,
+# then days from today to the next ex-date, pay date and results. Siemens stays unread.
+DIVIDENDS = {
+    "AAPL": ([(d, "0.50" if d > 365 else "0.55", "USD") for d in range(1050, 0, -91)], (52, 60, 30)),
+    "FCC.MC": ([(d, "0.40" if d > 365 else "0.50", "EUR") for d in (905, 540, 175)], (None,) * 3),
+}
 
 
 def seed_market_data() -> None:
     from decimal import Decimal
 
     from backend.database import SessionLocal, ensure_schema
-    from backend.models import Base, ExchangeRate, PriceCache, TickerMap
+    from backend.models import Base, DividendHistory, ExchangeRate, PriceCache, TickerMap
 
     ensure_schema(Base.metadata)
     today, usd = date.today(), Decimal("1.10")
@@ -77,6 +83,13 @@ def seed_market_data() -> None:
                 isin=isin, yahoo_ticker=ticker, price=Decimal(price) / (fx or 1),
                 original_currency=currency, original_price=Decimal(price), fx_rate=fx,
                 previous_close=Decimal(previous), fetched_date=today,
+            ))
+        for ticker, (paid, ahead) in DIVIDENDS.items():
+            ex, pay, results = (d and today + timedelta(days=d) for d in ahead)
+            db.add(DividendHistory(
+                ticker=ticker, ex_date=ex, pay_date=pay, earnings_date=results,
+                payments=[[(today - timedelta(days=d)).isoformat(), a, c] for d, a, c in paid],
+                fetched_at=datetime.now(timezone.utc).replace(tzinfo=None),
             ))
         db.commit()
 

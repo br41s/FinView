@@ -24,6 +24,7 @@ from backend.api.transactions import router as transactions_router
 from backend.api.portfolio import router as portfolio_router
 from backend.api.fiscal import router as fiscal_router
 from backend.api.charts import router as charts_router
+from backend.api.dividends import router as dividends_router
 from backend.api.options import router as options_router
 from backend.api.geo import router as geo_router
 from backend.api.zonas_clave import router as zonas_clave_router
@@ -204,6 +205,7 @@ app.include_router(transactions_router, prefix="/api")
 app.include_router(portfolio_router, prefix="/api")
 app.include_router(fiscal_router, prefix="/api")
 app.include_router(charts_router, prefix="/api")
+app.include_router(dividends_router, prefix="/api")
 app.include_router(options_router, prefix="/api")
 app.include_router(zonas_clave_router, prefix="/api")
 app.include_router(watchlist_router, prefix="/api")

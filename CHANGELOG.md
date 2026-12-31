@@ -4,6 +4,21 @@ All notable changes to FinView are documented here.
 
 ## [Unreleased]
 
+### Página de dividendos — 2026-12-31
+
+#### Added
+- **Nueva sección «Dividendos»**, en bruto o neto, con seis pestañas:
+  - **Resumen**: lo que cobrarás en los próximos 12 meses, mes a mes, la media mensual, la
+    rentabilidad (actual y sobre tu coste), los próximos pagos y lo cobrado cada año.
+  - **Calendario**: días de pago, ex-dividendo y resultados, con descarga para tu agenda (.ics).
+  - **Matriz**: qué paga cada valor cada mes, en la previsión o en lo ya cobrado.
+  - **Análisis**: de dónde vienen (empresa, sector, región, divisa), subidas y recortes, y el
+    crecimiento a 1, 3, 5 y 10 años.
+  - **Rentabilidad**: precio más ventas más dividendos por posición, con TIR anual, y capital invertido.
+  - **Simulación**: la bola de nieve de reinvertir, con los supuestos que pongas.
+- Cada fecha dice si está publicada o es una estimación. La previsión repite los pagos del último año sin
+  suponer subidas, y nombra las posiciones que deja fuera.
+
 ### Correcciones de la web — 2026-12-30
 
 #### Changed

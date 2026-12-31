@@ -157,6 +157,28 @@ class SplitHistoryCache(Base):
     )
 
 
+class DividendHistory(Base):
+    """What Yahoo knows of one ticker's dividends: payments by ex-date and the next dates.
+
+    `payments` is a JSON list of [ex_date, amount per share, currency], oldest first, already
+    adjusted for splits and with pence divided; an empty list is a real answer (the company
+    pays none). `ex_date` / `pay_date` are the pair Yahoo's calendar publishes, past or
+    future, and `earnings_date` the next results. A failed request writes nothing.
+
+    Not user-scoped: a ticker's dividends are the same for everybody.
+    """
+
+    __tablename__ = "dividend_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticker: Mapped[str] = mapped_column(String(20), nullable=False, unique=True, index=True)
+    payments: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    ex_date: Mapped[date | None] = mapped_column(Date)
+    pay_date: Mapped[date | None] = mapped_column(Date)
+    earnings_date: Mapped[date | None] = mapped_column(Date)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)  # naive UTC
+
+
 class EurexProductCache(Base):
     """One Eurex OSTK product for one symbol and day, read from the RDF.
 

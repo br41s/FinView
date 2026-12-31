@@ -40,6 +40,16 @@ def run_reference_data_maintenance() -> None:
     except Exception as exc:  # independent best-effort source
         logger.warning("[cnmv-catalog] skipped: %s", exc.__class__.__name__)
 
+    try:
+        from backend.services.dividends import history
+        from backend.services.portfolio_service import get_open_positions
+
+        with SessionLocal() as db:
+            positions = get_open_positions(db, None, skip_prices=True)
+            history.refresh(db, {p.ticker for p in positions if p.ticker}, history.CRON_SECONDS)
+    except Exception as exc:  # independent best-effort source
+        logger.warning("[dividends] skipped: %s", exc.__class__.__name__)
+
     # The two annual-report readers run back to back on one set of connections: a host
     # that refuses the first (filings.xbrl.org answers 429 after ten requests in 30 s)
     # stays closed for the second, and the lookups the first made are not paid for twice.

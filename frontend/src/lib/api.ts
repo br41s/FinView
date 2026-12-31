@@ -34,6 +34,7 @@ import type { BrokerConnection, SyncProgress } from "@/lib/brokerSync";
 import type { Overview } from "@/app/portfolio/types";
 import type { AiExposure } from "@/lib/aiExposure";
 import type { Exposure, ExposureRefresh } from "@/lib/exposure";
+import type { DividendsBreakdown, DividendsOverview, DividendsPerformance } from "@/lib/dividends";
 
 const BASE = "/api";
 
@@ -683,6 +684,14 @@ export const api = {
     aiExposure: () => fetchJSON<AiExposure>("/portfolio/ai-exposure"),
     /** Same contract as `refreshExposure`, for what reports say about AI. */
     refreshAiExposure: () => send<ExposureRefresh>("POST", "/portfolio/ai-exposure/refresh"),
+  },
+
+  dividendsPage: {
+    overview: () => fetchJSON<DividendsOverview>("/dividends/overview"),
+    breakdown: () => fetchJSON<DividendsBreakdown>("/dividends/breakdown"),
+    performance: () => fetchJSON<DividendsPerformance>("/dividends/performance"),
+    /** One bounded step reading due dividend histories. See `shouldRefreshAgain`. */
+    refresh: () => send<ExposureRefresh>("POST", "/dividends/refresh"),
   },
 
   // Living World ("Mundo vivo"): read-only portfolio read model for the 3D town.

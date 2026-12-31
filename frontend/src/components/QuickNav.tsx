@@ -6,6 +6,7 @@ import {
   Activity,
   BarChart3,
   Briefcase,
+  CalendarDays,
   Castle,
   Globe,
   Landmark,
@@ -20,6 +21,7 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", Icon: BarChart3 },
   { href: "/portfolio", label: "Cartera", Icon: Briefcase },
+  { href: "/dividends", label: "Dividendos", Icon: CalendarDays },
   { href: "/options", label: "Derivados", Icon: Activity },
   { href: "/zonas-clave", label: "Técnico", Icon: Target },
   { href: "/geo-intel", label: "Ideas", Icon: Globe },
