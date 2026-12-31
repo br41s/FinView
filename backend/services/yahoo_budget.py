@@ -61,6 +61,16 @@ def download(*args, threads: bool | int = True, **kwargs):
             config["POOL_NAME"], config["MAX_THREADS"] = before
 
 
+def ticker_history(ticker: str, **kwargs):
+    """``yf.Ticker(ticker).history`` behind the same lock.
+
+    On an error it writes an empty frame into the shared state a running ``download`` is
+    counting on to know when it has finished.
+    """
+    with _DOWNLOAD_LOCK:
+        return yf.Ticker(ticker).history(**kwargs)
+
+
 # One broker import. Two stalled lookups and the rest degrade to "unresolved",
 # which is the outcome a failed lookup already produces. A healthy lookup takes
 # ~1.5s, so this is dozens of ISINs before the budget ever bites.

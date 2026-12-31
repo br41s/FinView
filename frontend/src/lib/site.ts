@@ -34,5 +34,6 @@ export const PRIVATE_ROUTES = [
   "/geo-intel",
   "/options",
   "/portfolio",
+  "/dividends",
   "/zonas-clave",
 ] as const;

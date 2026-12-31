@@ -4,7 +4,7 @@ Personal investment dashboard: multi-broker import, Spanish IRPF fiscal engine, 
 Extends the workspace `CLAUDE.md`. Rules here are FinView-specific only.
 
 Subsystem detail lives in `.claude/rules/` and loads automatically when you touch the matching files —
-options, zonas-clave, geo-intel, importers/fiscal, prices, alt-investments, segments, frontend, auth. Read one directly if you
+options, zonas-clave, geo-intel, importers/fiscal, prices, alt-investments, segments, dividends, frontend, auth. Read one directly if you
 need it before touching code.
 
 Legal and data-protection obligations are mapped in `docs/compliance/README.md`.
@@ -32,7 +32,7 @@ Legal and data-protection obligations are mapped in `docs/compliance/README.md`.
 | DB local | SQLite fallback |
 | Deploy | Vercel (frontend) · Google Cloud Run europe-west1 (backend) |
 | CI | Cloud Build trigger on push to backend/**, scripts/**, Dockerfile, pyproject.toml, cloudbuild.yaml |
-| Tests | pytest · 1960 collected (all pass with files/; 148 skip without real broker PDFs/CSVs, on CI and in a local worktree alike) · vitest · 454 frontend tests |
+| Tests | pytest · 2010 collected (all pass with files/; 148 skip without real broker PDFs/CSVs, on CI and in a local worktree alike) · vitest · 480 frontend tests |
 | Linter | ruff (line-length 100) · ESLint (`cd frontend && pnpm lint`, eslint-config-next) |
 
 ---
@@ -103,6 +103,10 @@ Never run pip install outside .venv. Never use npm — frontend uses pnpm.
   (Eloundou et al. 2024 occupation scores × BLS OEWS staffing, weighted by segment revenue)
   because the published AIIE table has no licence. The table is a committed JSON built by
   `scripts/build_ai_industry_exposure.py` from pinned versions. Same rules file.
+- `/dividends` forecasts by repeating the last year's payments at the same amount and marks
+  each date as published or estimated; it never assumes growth. A holding Yahoo did not answer
+  for is named as left out, never counted as paying nothing. Its value-over-time chart draws a
+  security whole or names it as missing, and its return is time-weighted. See `.claude/rules/dividends.md`.
 - Portfolio price resolution is one ticker to many ISINs. Corporate-action ISINs that
   share a Yahoo ticker must all receive the fetched price and cache row.
 - `/portfolio` prices the portfolio in parallel requests, so every write on that path is
@@ -231,10 +235,10 @@ Never run pip install outside .venv. Never use npm — frontend uses pnpm.
 
 ## Tests
 
-Backend: `pytest` — 1960 collected (all under `backend/tests/`). On the main machine, with
-the real broker files in `files/`, all 1960 pass in ~140s. Those files are not in the repo,
+Backend: `pytest` — 2010 collected (all under `backend/tests/`). On the main machine, with
+the real broker files in `files/`, all 2010 pass in ~140s. Those files are not in the repo,
 so where `files/` is absent — CI, and worktrees unless you symlink it — 148 skip and the
-remaining 1812 run in ~100s. It is one number again: until 2026-10-05 it was 159 on CI and
+remaining 1862 run in ~100s. It is one number again: until 2026-10-05 it was 159 on CI and
 127 in a worktree, and the 32 between them were `test_ing.py` (below). The geo suite is
 the largest block (`test_geo_*`): it pins the
 notify gate's reachability from the real rule catalogue, the scope-vs-breadth invariant, the
@@ -252,7 +256,7 @@ reported 127 skips here against 159 there. Gate on a path built from
 is — a fixture that calls `pytest.skip()`, not a module-level `pytestmark` that also takes
 the pure unit tests down with it.
 
-Frontend: `cd frontend && pnpm test` (vitest) — 454 tests over pure logic in `src/lib/`, `src/app/`
+Frontend: `cd frontend && pnpm test` (vitest) — 480 tests over pure logic in `src/lib/`, `src/app/`
 and `src/game/`; what each file covers is listed in `.claude/rules/frontend.md`. **`vitest` must be installed**
 or `pnpm build` fails on `vitest.config.ts` even though the app itself compiles — run
 `pnpm install` in a fresh worktree before wondering why the build is red.

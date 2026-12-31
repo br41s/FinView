@@ -38,6 +38,9 @@ const CardLoading = () => <Skeleton className="h-80 rounded-xl" />;
 const ExposureCharts = dynamic(() => import("./ExposureCharts").then((m) => m.ExposureCharts), {
   loading: CardLoading,
 });
+const AllocationCard = dynamic(() => import("./AllocationCard").then((m) => m.AllocationCard), {
+  loading: CardLoading,
+});
 const AiExposureCard = dynamic(() => import("./AiExposureCard").then((m) => m.AiExposureCard), {
   loading: CardLoading,
 });
@@ -179,6 +182,7 @@ function PortfolioContent() {
             />
           )}
 
+          {positions.length > 0 && <AllocationCard ready={pricesSettled} />}
           {positions.length > 0 && <ExposureCharts ready={pricesSettled} />}
           {positions.length > 0 && <AiExposureCard ready={pricesSettled} />}
           {positions.length > 0 && (

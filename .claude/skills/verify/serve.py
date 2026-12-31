@@ -19,7 +19,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -58,19 +58,57 @@ PRICES = [
     ("DE0007236101", "SIE.DE", "EUR", "230", "228"),
     ("ES0105046017", "AENA.MC", "EUR", "25", "25"),
 ]
+# What Yahoo would say of the dividends: (days ago, amount per share, currency), oldest first,
+# then days from today to the next ex-date, pay date and results. Siemens stays unread.
+DIVIDENDS = {
+    "AAPL": ([(d, "0.50" if d > 365 else "0.55", "USD") for d in range(1050, 0, -91)], (52, 60, 30)),
+    "FCC.MC": ([(d, "0.40" if d > 365 else "0.50", "EUR") for d in (905, 540, 175)], (None,) * 3),
+}
+
+# Closes of those two and of one index fund, straight between these points and today's: what was
+# paid in TR_CSV and IBKR_CSV has to match them, or the history leaves the share out.
+CLOSES = {
+    "AAPL": ([("2017-01-06", 30), ("2024-04-02", 132), ("2025-03-03", 165), ("2025-09-01", 220)], 220),
+    "FCC.MC": ([("2017-01-06", 7), ("2024-03-01", 10)], 16),
+    "EUNL.DE": ([("2017-01-06", 40), ("2024-03-01", 90)], 120),
+}
+
+
+def weekly(points: list[tuple[str, float]], last: float, today: date) -> list[list]:
+    known = [(date.fromisoformat(d), p) for d, p in points] + [(today, last)]
+    closes = []
+    for (start, a), (end, b) in zip(known, known[1:], strict=False):
+        days = (end - start).days
+        closes += [
+            [(start + timedelta(days=n)).isoformat(), round(a + (b - a) * n / days, 4)]
+            for n in range(days)
+            if (start + timedelta(days=n)).weekday() == 4
+        ]
+    return [*closes, [today.isoformat(), last]]
 
 
 def seed_market_data() -> None:
     from decimal import Decimal
 
     from backend.database import SessionLocal, ensure_schema
-    from backend.models import Base, ExchangeRate, PriceCache, TickerMap
+    from backend.models import (
+        Base,
+        DividendHistory,
+        ExchangeRate,
+        PriceCache,
+        PriceHistory,
+        TickerMap,
+    )
 
     ensure_schema(Base.metadata)
     today, usd = date.today(), Decimal("1.10")
     with SessionLocal() as db:
         db.add(TickerMap(isin="US0378331005", yahoo_ticker="AAPL"))
-        db.add(ExchangeRate(rate_date=today, currency="USD", rate=usd))
+        for week in range(540):
+            day = today - timedelta(days=7 * week)
+            db.add(ExchangeRate(rate_date=day, currency="USD", rate=usd))
+        for ticker, (points, last) in CLOSES.items():
+            db.add(PriceHistory(ticker=ticker, closes=weekly(points, last, today)))
         for isin, ticker, currency, price, previous in PRICES:
             fx = usd if currency == "USD" else None
             db.add(PriceCache(
@@ -78,6 +116,16 @@ def seed_market_data() -> None:
                 original_currency=currency, original_price=Decimal(price), fx_rate=fx,
                 previous_close=Decimal(previous), fetched_date=today,
             ))
+        for ticker, (paid, ahead) in DIVIDENDS.items():
+            ex, pay, results = (d and today + timedelta(days=d) for d in ahead)
+            db.add(DividendHistory(
+                ticker=ticker, ex_date=ex, pay_date=pay, earnings_date=results,
+                payments=[[(today - timedelta(days=d)).isoformat(), a, c] for d, a, c in paid],
+                fetched_at=datetime.now(timezone.utc).replace(tzinfo=None),
+            ))
+        db.add(DividendHistory(
+            ticker="EUNL.DE", payments=[], fetched_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        ))
         db.commit()
 
 
