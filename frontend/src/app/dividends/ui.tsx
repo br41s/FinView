@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Download } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -8,7 +9,8 @@ export const eur = (n: number | null | undefined) => (n == null ? "—" : `${fmt
 export const pct = (n: number | null | undefined, decimals = 1) =>
   n == null ? "—" : `${fmt(n, decimals)} %`;
 export const signedPct = (n: number | null | undefined, decimals = 1) =>
-  n == null ? "—" : `${n > 0 ? "+" : ""}${pct(n, decimals)}`;
+  // toFixed first: -0.001 is "0,0 %", neither "-0,0 %" nor "+0,0 %".
+  n == null ? "—" : `${Number(n.toFixed(decimals)) > 0 ? "+" : ""}${pct(Number(n.toFixed(decimals)) || 0, decimals)}`;
 
 export function Section({
   title,
@@ -101,3 +103,14 @@ export const TH = "px-2 py-2 text-right text-xs font-medium whitespace-nowrap te
 export const TD = "px-2 py-2 text-right tabular-nums whitespace-nowrap";
 /** The name column stays in sight while a wide table scrolls sideways. */
 export const NAME = "sticky left-0 z-10 max-w-36 truncate bg-card px-2 py-2 text-left sm:max-w-56";
+
+export const SELECT = "h-8 max-w-full rounded-md border border-input bg-background px-2 text-sm";
+
+export function CsvButton({ onClick }: Readonly<{ onClick: () => void }>) {
+  return (
+    <Button size="sm" variant="outline" onClick={onClick}>
+      <Download aria-hidden />
+      CSV
+    </Button>
+  );
+}

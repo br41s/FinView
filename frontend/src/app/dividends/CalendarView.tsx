@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CalendarPlus, ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { saveFile } from "@/lib/csv";
 import {
   type CalendarEvent,
   type DividendsOverview,
@@ -34,14 +35,7 @@ const WEEKDAYS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
 const SHOWN = 3;
 
 function save(events: CalendarEvent[]) {
-  const url = URL.createObjectURL(
-    new Blob([toIcs(events, new Date().toISOString())], { type: "text/calendar" }),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "dividendos-finview.ics";
-  a.click();
-  URL.revokeObjectURL(url);
+  saveFile("dividendos-finview.ics", toIcs(events, new Date().toISOString()), "text/calendar");
 }
 
 export function CalendarView({ data, mode }: Readonly<{ data: DividendsOverview; mode: Mode }>) {

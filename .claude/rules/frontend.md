@@ -513,7 +513,7 @@ del …". Phase 2 has begun: the daily move and the last 30 days' events are rea
 ## What the vitest suite covers
 
 `src/lib/`
-(`aiExposure`, `brokerSync`, `dividends`, `expandedRow`, `exposure`, `geoView`, `optionsWatchlistSync`, `optionsWatchlistRows`, `portfolioPrices`, `portfolioValues`, `positionsView`, `apiError`, `bestEffort`,
+(`aiExposure`, `allocation`, `brokerSync`, `csv`, `dividends`, `expandedRow`, `exposure`, `geoView`, `optionsWatchlistSync`, `optionsWatchlistRows`, `portfolioPrices`, `portfolioValues`, `positionsView`, `apiError`, `bestEffort`,
 `format`, `geoHealth`, `geo` — accuracy line, tradability hint, scope label, chained thesis, tier grouping, ladder badge)
 plus `src/app/zonas-clave/zonas.test.ts` (scopes, search and analysis merging), `src/app/blog/posts.test.ts`, `src/app/options/optionsData.test.ts` (the options
 page's state reducer), `src/game/garden/` (the rules of the landing page's garden game) and

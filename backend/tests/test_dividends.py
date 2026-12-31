@@ -322,8 +322,8 @@ def test_total_return_counts_dividends_sales_and_value(db, user):
     assert (ko["total_eur"], ko["price_result_eur"], ko["total_pct"]) == (128.5, 120.0, 32.12)
     assert ko["irr_pct"] > 10 and not ko["irr_approximate"]
     assert rows[EBRO]["total_eur"] == 153.46 and rows[EBRO]["irr_approximate"]
-    assert out["total_eur"] == 281.96
-    assert out["capital"] == [
+    assert out["totals"]["open"] == {"total_eur": 281.96, "total_pct": 14.84}
+    assert performance.operations(db, user.id)["capital"] == [
         {"month": "2024-06", "bought_eur": 400.0, "sold_eur": 0.0},
         {"month": "2025-01", "bought_eur": 1500.0, "sold_eur": 0.0},
         {"month": "2025-06", "bought_eur": 0.0, "sold_eur": 120.0},
@@ -356,7 +356,7 @@ def test_shares_of_unknown_cost_or_price_close_the_total(db, user):
     out, rows = _rows(db, user)
     assert rows[KO]["reason"] == "no_cost" and rows[KO]["total_eur"] is None
     assert rows[EBRO]["reason"] == "no_price" and rows[EBRO]["irr_pct"] is None
-    assert out["total_eur"] is None and out["total_pct"] is None
+    assert out["totals"]["open"] == {"total_eur": None, "total_pct": None}
 
 
 def test_under_a_year_has_no_annual_rate(db, user):

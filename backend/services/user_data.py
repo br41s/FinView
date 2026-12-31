@@ -36,6 +36,7 @@ GLOBAL_TABLES = frozenset({
     "geo_rule_stats",
     "listing_profiles",
     "price_cache",
+    "price_history",
     "schema_stamp",
     "segment_checks",
     "segment_reports",

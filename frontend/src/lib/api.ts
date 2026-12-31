@@ -34,9 +34,22 @@ import type { BrokerConnection, SyncProgress } from "@/lib/brokerSync";
 import type { Overview } from "@/app/portfolio/types";
 import type { AiExposure } from "@/lib/aiExposure";
 import type { Exposure, ExposureRefresh } from "@/lib/exposure";
-import type { DividendsBreakdown, DividendsOverview, DividendsPerformance } from "@/lib/dividends";
+import type { AllocationRow } from "@/lib/allocation";
+import type {
+  DividendsBreakdown,
+  DividendsFilter,
+  DividendsOperations,
+  DividendsOverview,
+  DividendsPerformance,
+  DividendsTimeline,
+} from "@/lib/dividends";
 
 const BASE = "/api";
+
+function dividendsQuery(params: DividendsFilter & { since?: string }): string {
+  const set = Object.entries(params).filter((e): e is [string, string] => Boolean(e[1]));
+  return set.length > 0 ? `?${new URLSearchParams(set)}` : "";
+}
 
 export interface GeoSchedulerStatus {
   running: boolean;
@@ -678,6 +691,7 @@ export const api = {
     // work without it, so a failure only costs a slower first price load.
     warmPrices: () =>
       send("POST", "/portfolio/warm-prices").catch(bestEffort("portfolio price cache warm")),
+    allocation: () => fetchJSON<AllocationRow[]>("/portfolio/allocation"),
     exposure: () => fetchJSON<Exposure>("/portfolio/exposure"),
     /** One bounded step reading due annual reports. See `shouldRefreshAgain`. */
     refreshExposure: () => send<ExposureRefresh>("POST", "/portfolio/exposure/refresh"),
@@ -687,11 +701,22 @@ export const api = {
   },
 
   dividendsPage: {
-    overview: () => fetchJSON<DividendsOverview>("/dividends/overview"),
-    breakdown: () => fetchJSON<DividendsBreakdown>("/dividends/breakdown"),
-    performance: () => fetchJSON<DividendsPerformance>("/dividends/performance"),
+    overview: (filter: DividendsFilter) =>
+      fetchJSON<DividendsOverview>(`/dividends/overview${dividendsQuery(filter)}`),
+    breakdown: (filter: DividendsFilter) =>
+      fetchJSON<DividendsBreakdown>(`/dividends/breakdown${dividendsQuery(filter)}`),
+    performance: (filter: DividendsFilter, since: string | null) =>
+      fetchJSON<DividendsPerformance>(
+        `/dividends/performance${dividendsQuery({ ...filter, since: since ?? undefined })}`,
+      ),
+    operations: (filter: DividendsFilter) =>
+      fetchJSON<DividendsOperations>(`/dividends/operations${dividendsQuery(filter)}`),
+    timeline: (filter: DividendsFilter) =>
+      fetchJSON<DividendsTimeline>(`/dividends/timeline${dividendsQuery(filter)}`),
     /** One bounded step reading due dividend histories. See `shouldRefreshAgain`. */
     refresh: () => send<ExposureRefresh>("POST", "/dividends/refresh"),
+    /** The same, with the shares already sold and the indices to compare with. */
+    refreshPast: () => send<ExposureRefresh>("POST", "/dividends/refresh?past=true"),
   },
 
   // Living World ("Mundo vivo"): read-only portfolio read model for the 3D town.

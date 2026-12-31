@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from backend.services import exchange_rates
 from backend.services.dividends import forecast, history, ledger
+from backend.services.dividends.scope import ALL, Scope, kinds
 from backend.services.living_world import is_share_holding
 from backend.services.portfolio_service import Position, get_portfolio_overview
 from backend.services.segments import exposure
@@ -151,9 +152,11 @@ def _holdings(db: Session, positions: list[Position], paid: list[ledger.Received
     return rows, events, missing
 
 
-def _received_out(paid: list[ledger.Received]) -> list[dict]:
+def _received_out(paid: list[ledger.Received], securities: list[dict]) -> list[dict]:
     """Income by company and month; `month` is None when the broker gives only the year."""
     names = {r.key: r.name for r in paid}  # the latest spelling
+    # IBKR writes the whole payment ("AAPL(US…) Cash Dividend USD 2.20 per Share") as the name.
+    names |= {s["isin"]: s["name"] for s in securities}
     sums: dict[tuple, list[Decimal]] = defaultdict(lambda: [ZERO, ZERO])
     for r in paid:
         cell = sums[(r.key, r.day.year, r.day.month if r.dated else None)]
@@ -168,10 +171,34 @@ def _received_out(paid: list[ledger.Received]) -> list[dict]:
     ]
 
 
-def build(db: Session, user_id: int, today: date | None = None) -> dict:
+def _securities(
+    db: Session, user_id: int, positions: list[Position], paid: list[ledger.Received]
+) -> list[dict]:
+    """Everything a filter can be set to: held now, traded or paid at some time."""
+    names = {r.isin: r.name for r in paid if r.isin}
+    names |= {t.isin: t.name or t.isin for t in ledger.trades(db, user_id)}
+    names |= {p.isin: p.name or p.isin for p in positions}
+    held = {p.isin for p in positions}
+    known = kinds(db, names)
+    return sorted(
+        (
+            {
+                "isin": isin, "name": name, "country": isin[:2],
+                "kind": known.get(isin, "unknown"), "open": isin in held,
+            }
+            for isin, name in names.items()
+        ),
+        key=lambda s: s["name"].casefold(),
+    )
+
+
+def build(
+    db: Session, user_id: int, today: date | None = None, scope: Scope = ALL
+) -> dict:
     today = today or date.today()
-    positions, prices_as_of = _positions(db, user_id)
-    paid = ledger.received(db, user_id)
+    every_position, prices_as_of = _positions(db, user_id)
+    all_paid = ledger.received(db, user_id)
+    positions, paid = scope.keep(db, every_position), scope.keep(db, all_paid)
     rows, events, missing = _holdings(db, positions, paid, today)
 
     gross = sum((r["annual"] for r in rows), ZERO)
@@ -184,6 +211,7 @@ def build(db: Session, user_id: int, today: date | None = None) -> dict:
     costed = [r for r in rows if r["position"].total_cost_eur is not None]
     last_paid = max((r.day for r in paid), default=None)
     tickers = {p.ticker for p in positions if p.ticker}
+    securities = _securities(db, user_id, every_position, all_paid)
     return {
         "today": today.isoformat(),
         "prices_as_of": prices_as_of,
@@ -207,19 +235,22 @@ def build(db: Session, user_id: int, today: date | None = None) -> dict:
             (r["out"] for r in rows), key=lambda h: (-h["annual_gross_eur"], h["name"])
         ),
         "upcoming": sorted(events, key=lambda e: (e["pay_date"], e["name"])),
-        "received": _received_out(paid),
+        "received": _received_out(paid, securities),
         "last_received": last_paid.isoformat() if last_paid else None,
         "missing": missing,
+        "securities": securities,
         "pending": len(history.due(db, tickers)),
     }
 
 
-def breakdown(db: Session, user_id: int, today: date | None = None) -> dict:
+def breakdown(
+    db: Session, user_id: int, today: date | None = None, scope: Scope = ALL
+) -> dict:
     """The next twelve months' income by sector and region, split as Cartera's exposure
     splits market value: by each company's annual report, else by its listing."""
     positions, _ = _positions(db, user_id)
     rows, _, _ = _holdings(
-        db, positions, ledger.received(db, user_id), today or date.today()
+        db, scope.keep(db, positions), ledger.received(db, user_id), today or date.today()
     )
     income = [
         replace(r["position"], market_value_eur=r["annual"]) for r in rows if r["annual"] > ZERO

@@ -2,17 +2,23 @@ import { describe, expect, it } from "vitest";
 
 import {
   type DividendsOverview,
+  type DividendsTimeline,
   type UpcomingDividend,
+  backtestGrowth,
   byMonth,
   byYear,
   calendarEvents,
   capitalBy,
+  capitalMatrix,
   dividendMatrix,
   forecastMonths,
   incomeGrowth,
   monthWeeks,
+  monthsAcrossYears,
   parseInput,
+  periodStart,
   simulate,
+  timelinePoints,
   toIcs,
 } from "./dividends";
 
@@ -36,6 +42,7 @@ function overview(extra: Partial<DividendsOverview> = {}): DividendsOverview {
     upcoming: [],
     received: [],
     last_received: null,
+    securities: [],
     missing: [],
     pending: 0,
     ...extra,
@@ -176,5 +183,72 @@ describe("simulation", () => {
     expect(parseInput("99", 0, 20)).toBe(20);
     expect(parseInput("", 0, 20)).toBeNull();
     expect(parseInput("abc", 0, 20)).toBeNull();
+  });
+});
+
+describe("month against month", () => {
+  it("keeps the last years, sets the forecast apart and says when a date is unknown", () => {
+    const data = overview({
+      received: [received(2023, 5, 1), received(2024, 5, 2), received(2025, 5, 3), received(2025, 5, 4), received(2025, null, 50)],
+      upcoming: [upcoming("2027-05-02", 9)],
+    });
+    const { years, months, undated } = monthsAcrossYears(data, "gross", 2);
+    expect(years).toEqual([2024, 2025]);
+    expect(months[4].values).toEqual({ "2024": 2, "2025": 7, next: 9 });
+    expect(undated).toBe(true);
+  });
+});
+
+describe("the portfolio through time", () => {
+  const line: DividendsTimeline = {
+    today: "2026-06-15", prices_as_of: null,
+    days: ["2024-12-27", "2025-06-13", "2025-12-26", "2026-06-15"],
+    value_eur: [100, 110, 200, 220], cost_eur: [100, 100, null, 190],
+    index: { price: [1, 1.1, 1.2, 1.32], gross: [1, 1.1, 1.25, 1.5], net: [1, 1.1, 1.24, 1.4] },
+    undated: false,
+    benchmarks: [{ key: "w", name: "World", values: [null, null, 50, 55] }],
+    included: 1, missing: [], backtest_holdings: 1, backtest_yield: [], pending: 0,
+    backtest_income: [{ year: 2023, eur: 0, eur_today_rate: 0 }, { year: 2024, eur: 100, eur_today_rate: 80 }, { year: 2025, eur: 121, eur_today_rate: 88 }],
+  };
+
+  it("starts each period on the close before it", () => {
+    expect(periodStart("2026-06-15", "ytd")).toBe("2025-12-31");
+    expect(periodStart("2028-02-29", "1y")).toBe("2027-02-28");
+    expect(periodStart("2026-06-15", "max")).toBeNull();
+  });
+
+  it("counts both returns from the first point shown", () => {
+    const ytd = timelinePoints(line, "ytd", "price", "w");
+    expect(ytd.map((p) => p.day)).toEqual(["2025-12-26", "2026-06-15"]);
+    expect(ytd[1].own).toBeCloseTo(10);
+    expect(ytd[1].other).toBeCloseTo(10);
+    expect(ytd[0].cost).toBeNull();
+  });
+
+  it("does not draw an index that was not listed when the period starts", () => {
+    expect(timelinePoints(line, "5y", "gross", "w").every((p) => p.other === null)).toBe(true);
+    expect(timelinePoints({ ...line, days: [] }, "max", "gross", null)).toEqual([]);
+  });
+
+  it("has no growth from a year that paid nothing", () => {
+    expect(backtestGrowth(line.backtest_income, "eur", 1)).toBeCloseTo(21);
+    expect(backtestGrowth(line.backtest_income, "eur_today_rate", 1)).toBeCloseTo(10);
+    expect(backtestGrowth(line.backtest_income, "eur", 2)).toBeNull();
+    expect(backtestGrowth(line.backtest_income, "eur", 5)).toBeNull();
+  });
+});
+
+describe("investment matrix", () => {
+  it("keeps the years with no operation and takes sales away", () => {
+    const capital = [
+      { month: "2023-02", bought_eur: 100, sold_eur: 0 },
+      { month: "2025-03", bought_eur: 50, sold_eur: 80 },
+    ];
+    const { rows, total } = capitalMatrix(capital, "quarter");
+    expect(rows.map((r) => [r.year, r.total])).toEqual([[2025, -30], [2024, 0], [2023, 100]]);
+    expect(rows[0].cells).toEqual([-30, 0, 0, 0]);
+    expect(capitalMatrix(capital, "month").rows[2].cells[1]).toBe(100);
+    expect(total).toBe(70);
+    expect(capitalMatrix([], "month").rows).toEqual([]);
   });
 });

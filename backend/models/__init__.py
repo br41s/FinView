@@ -30,6 +30,7 @@ from .ledger import (
 )
 from .market_data import (
     PriceCache,
+    PriceHistory,
     SessionClose,
     TickerMap,
     SplitHistoryCache,
@@ -110,6 +111,7 @@ __all__ = [
     "PortfolioHolding",
     "DataIssue",
     "PriceCache",
+    "PriceHistory",
     "SessionClose",
     "WatchQuote",
     "TickerMap",

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   CalendarDays,
   CalendarRange,
+  ArrowLeftRight,
   Coins,
   Grid3x3,
   LineChart,
@@ -26,8 +27,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsList } from "@/components/ui/tabs";
 import { usePrivacyToggle } from "@/hooks/use-privacy-toggle";
 import { api } from "@/lib/api";
-import { type DividendsOverview, type Mode, dayLabel } from "@/lib/dividends";
+import { type DividendsFilter, type DividendsOverview, type Mode, dayLabel } from "@/lib/dividends";
 
+import { Filters } from "./Filters";
 import { Choice } from "./ui";
 
 const ViewLoading = () => <Skeleton className="h-96 rounded-xl" />;
@@ -36,9 +38,10 @@ const CalendarView = dynamic(() => import("./CalendarView").then((m) => m.Calend
 const MatrixView = dynamic(() => import("./MatrixView").then((m) => m.MatrixView), { loading: ViewLoading });
 const AnalysisView = dynamic(() => import("./AnalysisView").then((m) => m.AnalysisView), { loading: ViewLoading });
 const ReturnView = dynamic(() => import("./ReturnView").then((m) => m.ReturnView), { loading: ViewLoading });
+const OperationsView = dynamic(() => import("./OperationsView").then((m) => m.OperationsView), { loading: ViewLoading });
 const SimulationView = dynamic(() => import("./SimulationView").then((m) => m.SimulationView), { loading: ViewLoading });
 
-type View = "resumen" | "calendario" | "matriz" | "analisis" | "rentabilidad" | "simulacion";
+type View = "resumen" | "calendario" | "matriz" | "analisis" | "rentabilidad" | "operaciones" | "simulacion";
 
 const VIEWS: { value: View; label: string; icon: LucideIcon }[] = [
   { value: "resumen", label: "Resumen", icon: Coins },
@@ -46,6 +49,7 @@ const VIEWS: { value: View; label: string; icon: LucideIcon }[] = [
   { value: "matriz", label: "Matriz", icon: Grid3x3 },
   { value: "analisis", label: "Análisis", icon: PieChart },
   { value: "rentabilidad", label: "Rentabilidad", icon: TrendingUp },
+  { value: "operaciones", label: "Operaciones", icon: ArrowLeftRight },
   { value: "simulacion", label: "Simulación", icon: LineChart },
 ];
 
@@ -88,15 +92,17 @@ export default function DividendsPage() {
   const { privacy, togglePrivacy } = usePrivacyToggle();
   const [view, setView] = useState<View>("resumen");
   const [chosenMode, setMode] = useState<Mode>("gross");
+  const [filter, setFilter] = useState<DividendsFilter>({});
+  const loadOverview = useCallback(() => api.dividendsPage.overview(filter), [filter]);
   const { view: data, error, reading, retry } = useAnnualReports(
     true,
-    api.dividendsPage.overview,
+    loadOverview,
     api.dividendsPage.refresh,
     "No se pudieron cargar los dividendos",
   );
   const netKnown = data?.summary.annual_net_eur != null;
   const mode = netKnown ? chosenMode : "gross";
-  const empty = data !== null && data.summary.holdings === 0 && data.received.length === 0;
+  const empty = data !== null && data.securities.length === 0;
 
   function content() {
     if (!data) return error ? <ErrorState message={error} onRetry={retry} /> : <PageLoading />;
@@ -115,13 +121,15 @@ export default function DividendsPage() {
       );
     return (
       <>
+        <Filters securities={data.securities} filter={filter} onChange={setFilter} />
         <Coverage data={data} reading={reading} />
         <div key={view} className="fv-enter">
           {view === "resumen" && <SummaryView data={data} mode={mode} />}
           {view === "calendario" && <CalendarView data={data} mode={mode} />}
           {view === "matriz" && <MatrixView data={data} mode={mode} />}
-          {view === "analisis" && <AnalysisView data={data} mode={mode} />}
-          {view === "rentabilidad" && <ReturnView />}
+          {view === "analisis" && <AnalysisView data={data} mode={mode} filter={filter} />}
+          {view === "rentabilidad" && <ReturnView today={data.today} annual={data.summary.annual_gross_eur} mode={mode} filter={filter} />}
+          {view === "operaciones" && <OperationsView mode={mode} filter={filter} securities={data.securities} />}
           {view === "simulacion" && <SimulationView data={data} mode={mode} />}
         </div>
         <footer className="space-y-1 text-xs text-muted-foreground/80">

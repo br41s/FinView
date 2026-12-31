@@ -3,10 +3,11 @@
 import { useState } from "react";
 
 import { type DividendsOverview, type Mode, byYear, dividendMatrix } from "@/lib/dividends";
+import { saveCsv } from "@/lib/csv";
 import { fmt } from "@/lib/format";
 
 import { Empty } from "./SummaryView";
-import { NAME, Section, TD, TH } from "./ui";
+import { CsvButton, NAME, SELECT, Section, TD, TH } from "./ui";
 
 export function MatrixView({ data, mode }: Readonly<{ data: DividendsOverview; mode: Mode }>) {
   const [chosen, setChosen] = useState("next");
@@ -17,6 +18,14 @@ export function MatrixView({ data, mode }: Readonly<{ data: DividendsOverview; m
   const undated = matrix.columns.some((c) => c.key === "undated");
   const running = period === "years" && years.some((y) => y.partial);
 
+  const cents = (n: number | undefined) => (n ? Math.round(n * 100) / 100 : null);
+  const save = () =>
+    saveCsv(`dividendos-${chosen === "next" ? "proximos-12-meses" : chosen === "years" ? "por-anos" : chosen}.csv`, [
+      ["Valor", ...matrix.columns.map((c) => c.label), "Total"],
+      ...matrix.rows.map((r) => [r.name, ...matrix.columns.map((c) => cents(r.cells[c.key])), cents(r.total)]),
+      ["Total", ...matrix.columns.map((c) => cents(matrix.totals[c.key])), cents(matrix.total)],
+    ]);
+
   return (
     <Section
       title="Quién paga y cuándo"
@@ -26,11 +35,12 @@ export function MatrixView({ data, mode }: Readonly<{ data: DividendsOverview; m
           : "Lo cobrado según tus archivos importados, en euros."
       }
       actions={
+        <div className="flex gap-2">
         <select
           aria-label="Periodo de la matriz"
           value={chosen}
           onChange={(e) => setChosen(e.target.value)}
-          className="h-8 rounded-md border border-input bg-background px-2 text-sm"
+          className={SELECT}
         >
           <option value="next">Próximos 12 meses</option>
           <option value="years">Todos los años</option>
@@ -40,6 +50,8 @@ export function MatrixView({ data, mode }: Readonly<{ data: DividendsOverview; m
             </option>
           ))}
         </select>
+        {matrix.rows.length > 0 && <CsvButton onClick={save} />}
+        </div>
       }
     >
       {matrix.rows.length === 0 ? (

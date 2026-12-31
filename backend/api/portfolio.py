@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from backend.api.auth import CurrentUser
 from backend.config import settings
 from backend.database import DbSession, SessionLocal
+from backend.services.dividends.scope import kinds
 from backend.services.portfolio_service import (
     Position,
     get_open_positions,
@@ -14,8 +15,9 @@ from backend.services.portfolio_service import (
     get_portfolio_summary,
     get_position_detail,
 )
-from backend.services.prices import fetch_and_cache_prices
+from backend.services.prices import fetch_and_cache_prices, get_last_prices
 from backend.services.segments import ai_mentions, exposure, refresh
+from backend.services.ticker_map import currency_for_ticker
 
 router = APIRouter(prefix="/portfolio", tags=["portfolio"])
 
@@ -106,6 +108,32 @@ def list_positions(db: DbSession, user: CurrentUser, skip_prices: bool = False):
 def portfolio_summary(db: DbSession, user: CurrentUser, skip_prices: bool = False):
     """Aggregated portfolio statistics."""
     return get_portfolio_summary(db, user.id, skip_prices=skip_prices)
+
+
+@router.get("/allocation")
+def portfolio_allocation(db: DbSession, user: CurrentUser):
+    """Value and cost of each open position in each account, with what it can be grouped by.
+
+    With the last stored prices: never calls Yahoo.
+    """
+    positions = get_open_positions(db, user.id, skip_prices=True, aggregate=False)
+    isins = {p.isin for p in positions}
+    prices, known = get_last_prices(db, list(isins))[0], kinds(db, isins)
+    return [
+        {
+            "isin": p.isin,
+            "name": p.name or p.isin,
+            "kind": known.get(p.isin, "unknown"),
+            "country": p.isin[:2],
+            "currency": currency_for_ticker(p.ticker) if p.ticker else None,
+            "broker": getattr(p.broker, "value", p.broker),
+            "value_eur": (
+                float(round(prices[p.isin] * p.quantity, 2)) if p.isin in prices else None
+            ),
+            "cost_eur": None if p.total_cost_eur is None else float(round(p.total_cost_eur, 2)),
+        }
+        for p in positions
+    ]
 
 
 @router.get("/exposure")

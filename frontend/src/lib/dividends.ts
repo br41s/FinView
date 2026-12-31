@@ -75,6 +75,7 @@ export interface DividendsOverview {
   upcoming: UpcomingDividend[];
   received: ReceivedDividend[];
   last_received: string | null;
+  securities: Security[];
   missing: { isin: string; name: string; reason: "unread" | "no_ticker" | "no_rate" }[];
   pending: number;
 }
@@ -88,16 +89,20 @@ export interface PerformanceRow {
   isin: string;
   name: string;
   ticker: string | null;
+  open: boolean;
   value_eur: number | null;
+  /** Worth at the start of the period; 0 since the first purchase. */
+  start_eur: number | null;
   bought_eur: number | null;
   sold_eur: number | null;
+  realized_eur: number | null;
   dividends_eur: number;
   price_result_eur: number | null;
   total_eur: number | null;
   total_pct: number | null;
   irr_pct: number | null;
   irr_approximate: boolean;
-  reason: "no_price" | "no_cost" | "incomplete_ledger" | null;
+  reason: "no_price" | "no_cost" | TimelineGap | null;
 }
 
 export interface CapitalMonth {
@@ -106,13 +111,83 @@ export interface CapitalMonth {
   sold_eur: number;
 }
 
-export interface DividendsPerformance {
-  prices_as_of: string | null;
-  rows: PerformanceRow[];
+export interface PerformanceTotal {
   total_eur: number | null;
   total_pct: number | null;
-  capital: CapitalMonth[];
 }
+
+export type Holding = "open" | "closed" | "all";
+
+export interface DividendsPerformance {
+  prices_as_of: string | null;
+  since: string | null;
+  rows: PerformanceRow[];
+  totals: Record<Holding, PerformanceTotal>;
+}
+
+export interface Operation {
+  day: string;
+  /** false: the broker's report only gives the year. */
+  dated: boolean;
+  kind: "buy" | "sell" | "received" | "dividend";
+  isin: string;
+  name: string;
+  quantity: number | null;
+  /** Net of fees and withholding; null for shares received with no known cost. */
+  amount_eur: number | null;
+  gross_eur: number | null;
+}
+
+export interface DividendsOperations {
+  capital: CapitalMonth[];
+  rows: Operation[];
+}
+
+export type SecurityKind = "stock" | "etf" | "fund" | "crypto" | "unknown";
+
+export interface Security {
+  isin: string;
+  name: string;
+  /** Two letters, from the ISIN. */
+  country: string;
+  kind: SecurityKind;
+  open: boolean;
+}
+
+/** What the page is narrowed to; empty means everything. */
+export interface DividendsFilter {
+  kind?: SecurityKind;
+  country?: string;
+  isin?: string;
+}
+
+export interface DividendsTimeline {
+  today: string;
+  prices_as_of: string | null;
+  /** Fridays, and today. The arrays below go with it one to one. */
+  days: string[];
+  value_eur: number[];
+  /** null while the cost of something held that day is unknown. */
+  cost_eur: (number | null)[];
+  /** Time-weighted return, 1 at the start: without dividends, and with them. */
+  index: Record<"price" | "gross" | "net", number[]>;
+  undated: boolean;
+  benchmarks: { key: string; name: string; values: (number | null)[] }[];
+  included: number;
+  missing: { isin: string; name: string; open: boolean; reason: TimelineGap }[];
+  /** Today's shares, as if they had been held all along. */
+  backtest_holdings: number;
+  backtest_yield: { day: string; pct: number }[];
+  backtest_income: { year: number; eur: number; eur_today_rate: number }[];
+  pending: number;
+}
+
+export type TimelineGap =
+  | "incomplete_ledger"
+  | "no_ticker"
+  | "unread"
+  | "other_shares"
+  | "no_history";
 
 export const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 
@@ -370,6 +445,105 @@ export function toIcs(events: CalendarEvent[], stamp: string): string {
   return lines.map(foldIcs).join("\r\n") + "\r\n";
 }
 
+// ── Year against year ────────────────────────────────────────────────
+
+export interface MonthAcrossYears {
+  label: string;
+  /** Euros by year, and by "next" for the forecast. */
+  values: Record<string, number>;
+}
+
+/** Each calendar month's income in the last *count* years, beside the forecast's. */
+export function monthsAcrossYears(
+  overview: DividendsOverview,
+  mode: Mode,
+  count: number,
+): { years: number[]; months: MonthAcrossYears[]; undated: boolean } {
+  const years = [...new Set(overview.received.map((r) => r.year))].sort((a, b) => a - b).slice(-count);
+  const months: MonthAcrossYears[] = MONTHS.map((label) => ({ label, values: {} }));
+  const add = (month: number, key: string, amount: number) => {
+    const { values } = months[month - 1];
+    values[key] = (values[key] ?? 0) + amount;
+  };
+  let undated = false;
+  for (const r of overview.received) {
+    if (!years.includes(r.year)) continue;
+    if (r.month === null) undated = true;
+    else add(r.month, String(r.year), amountOf(r, mode));
+  }
+  for (const u of overview.upcoming) add(Number(u.pay_date.slice(5, 7)), "next", amountOf(u, mode));
+  return { years, months, undated };
+}
+
+// ── The portfolio through time ───────────────────────────────────────
+
+export type Period = "ytd" | "1y" | "3y" | "5y" | "max";
+
+export const PERIODS: { value: Period; label: string }[] = [
+  { value: "ytd", label: "Este año" },
+  { value: "1y", label: "1 año" },
+  { value: "3y", label: "3 años" },
+  { value: "5y", label: "5 años" },
+  { value: "max", label: "Todo" },
+];
+
+/** The day whose close a period starts from; null for all of it. */
+export function periodStart(today: string, period: Period): string | null {
+  if (period === "max") return null;
+  const [y, m, d] = today.split("-").map(Number);
+  if (period === "ytd") return `${y - 1}-12-31`;
+  const year = y - Number(period[0]);
+  const day = m === 2 && d === 29 ? 28 : d;
+  return `${year}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+export interface TimelinePoint {
+  day: string;
+  value: number;
+  cost: number | null;
+  /** Return since the start of the period, in %. */
+  own: number;
+  other: number | null;
+}
+
+/** The points of a period, with the returns counted from its first one. A benchmark not
+ *  listed yet on that first day is not drawn: it would start from another date. */
+export function timelinePoints(
+  t: DividendsTimeline,
+  period: Period,
+  index: keyof DividendsTimeline["index"],
+  benchmark: string | null,
+): TimelinePoint[] {
+  const start = periodStart(t.today, period);
+  // The last point on or before the start; the first one when the portfolio is younger.
+  const from = start === null ? 0 : Math.max(0, t.days.findLastIndex((d) => d <= start));
+  const own = t.index[index];
+  const other = t.benchmarks.find((b) => b.key === benchmark)?.values;
+  const base = other?.[from];
+  return t.days.slice(from).map((day, i) => {
+    const o = other?.[from + i];
+    return {
+      day,
+      value: t.value_eur[from + i],
+      cost: t.cost_eur[from + i],
+      own: (own[from + i] / own[from] - 1) * 100,
+      other: base && o ? (o / base - 1) * 100 : null,
+    };
+  });
+}
+
+/** Compound growth in % of the income today's shares paid, over the last *span* years. */
+export function backtestGrowth(
+  income: DividendsTimeline["backtest_income"],
+  key: "eur" | "eur_today_rate",
+  span: number,
+): number | null {
+  const last = income.at(-1);
+  const first = income.at(-1 - span);
+  if (!last || !first || first[key] <= 0 || last[key] <= 0) return null;
+  return ((last[key] / first[key]) ** (1 / span) - 1) * 100;
+}
+
 // ── Capital ──────────────────────────────────────────────────────────
 
 export type CapitalPeriod = "year" | "quarter" | "month";
@@ -401,6 +575,29 @@ export function capitalBy(
     slot.net += c.bought_eur - c.sold_eur;
   }
   return out;
+}
+
+/** Net money put in (purchases minus sales): a row per year, newest first. */
+export function capitalMatrix(
+  capital: CapitalMonth[],
+  by: "quarter" | "month",
+): { columns: string[]; rows: { year: number; cells: number[]; total: number }[]; total: number } {
+  const columns = by === "month" ? MONTHS : ["T1", "T2", "T3", "T4"];
+  const years = capital.map((c) => Number(c.month.slice(0, 4)));
+  const newest = Math.max(...years);
+  const rows = capital.length === 0 ? [] : Array.from({ length: newest - Math.min(...years) + 1 }, (_, i) => ({
+    year: newest - i, cells: columns.map(() => 0), total: 0,
+  }));
+  let total = 0;
+  for (const c of capital) {
+    const [y, m] = c.month.split("-").map(Number);
+    const row = rows[newest - y];
+    const net = c.bought_eur - c.sold_eur;
+    row.cells[by === "month" ? m - 1 : Math.floor((m - 1) / 3)] += net;
+    row.total += net;
+    total += net;
+  }
+  return { columns, rows, total };
 }
 
 // ── Simulation ───────────────────────────────────────────────────────

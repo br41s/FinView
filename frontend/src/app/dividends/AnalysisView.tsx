@@ -5,12 +5,16 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SortHeader, type SortDir } from "@/components/SortHeader";
 import { Skeleton } from "@/components/ui/skeleton";
+import { countryName } from "@/lib/allocation";
 import { api } from "@/lib/api";
 import {
   type DividendHolding,
   type DividendsBreakdown,
+  type DividendsFilter,
   type DividendsOverview,
   type Mode,
+  amountOf,
+  byYear,
   dayLabel,
   frequencyName,
 } from "@/lib/dividends";
@@ -18,9 +22,9 @@ import { type ExposureBucket, isUnknownBucket } from "@/lib/exposure";
 import { fmt, plColor } from "@/lib/format";
 
 import { Empty } from "./SummaryView";
-import { BarList, Choice, NAME, Section, TD, eur, pct, signedPct } from "./ui";
+import { BarList, Choice, NAME, SELECT, Section, TD, eur, pct, signedPct } from "./ui";
 
-type Dimension = "company" | "sector" | "geography" | "currency";
+type Dimension = "company" | "country" | "sector" | "geography" | "currency";
 const TOP = 12;
 
 const income = (h: DividendHolding, mode: Mode) =>
@@ -29,20 +33,49 @@ const income = (h: DividendHolding, mode: Mode) =>
 const fromBuckets = (buckets: ExposureBucket[]) =>
   buckets.map((b) => ({ key: b.key, label: b.label, value: b.value_eur, muted: isUnknownBucket(b.key) }));
 
-function Breakdown({ data, mode }: { data: DividendsOverview; mode: Mode }) {
-  const [by, setBy] = useState<Dimension>("company");
+/** What was collected in *year* per company, or per country where the ISIN is known. */
+function collected(data: DividendsOverview, mode: Mode, year: number, by: "company" | "country") {
+  const sums = new Map<string, { label: string; value: number }>();
+  for (const r of data.received) {
+    if (r.year !== year) continue;
+    const code = /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(r.key) ? r.key.slice(0, 2) : null;
+    const [key, label] =
+      by === "company" ? [r.key, r.name] : code ? [code, countryName(code)] : ["—", "Sin ISIN en el informe"];
+    const sum = sums.get(key) ?? { label, value: 0 };
+    sum.value += amountOf(r, mode);
+    sums.set(key, sum);
+  }
+  return [...sums].map(([key, sum]) => ({ key, ...sum })).sort((a, b) => b.value - a.value);
+}
+
+function folded(rows: { key: string; label: string; value: number }[]) {
+  const rest = rows.slice(TOP);
+  return rest.length === 0
+    ? rows
+    : [
+        ...rows.slice(0, TOP),
+        { key: "rest", label: `Otras ${rest.length}`, value: rest.reduce((s, r) => s + r.value, 0), muted: true },
+      ];
+}
+
+function Breakdown({ data, mode, filter }: { data: DividendsOverview; mode: Mode; filter: DividendsFilter }) {
+  const [chosenYear, setYear] = useState("next");
+  const years = byYear(data, mode).map((y) => y.year).reverse();
+  // A filter can leave the chosen year with nothing in it.
+  const year = years.includes(Number(chosenYear)) ? Number(chosenYear) : null;
+  const [chosenBy, setBy] = useState<Dimension>("company");
   const [split, setSplit] = useState<DividendsBreakdown | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
     try {
-      setSplit(await api.dividendsPage.breakdown());
+      setSplit(await api.dividendsPage.breakdown(filter));
       setFailed(false);
     } catch (e) {
       console.error("Failed to load the dividend breakdown:", e);
       setFailed(true);
     }
-  }, []);
+  }, [filter]);
   // Again when more histories have been read: `data` is new only then.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- set after the request
@@ -52,23 +85,24 @@ function Breakdown({ data, mode }: { data: DividendsOverview; mode: Mode }) {
   const paying = data.holdings
     .filter((h) => income(h, mode) > 0)
     .sort((a, b) => income(b, mode) - income(a, mode));
+  // Sector, region and currency are only known for what is still held.
+  const by: Dimension = year !== null && chosenBy !== "country" ? "company" : chosenBy;
   const reported = by === "sector" || by === "geography";
 
   function rows() {
+    if (year !== null) return folded(collected(data, mode, year, by === "country" ? "country" : "company"));
     if (by === "sector" || by === "geography") return split ? fromBuckets(split[by]) : [];
-    if (by === "currency") {
+    if (by === "currency" || by === "country") {
       const sums = new Map<string, number>();
-      for (const h of paying) sums.set(h.currency ?? "—", (sums.get(h.currency ?? "—") ?? 0) + income(h, mode));
-      return [...sums].sort((a, b) => b[1] - a[1]).map(([key, value]) => ({ key, label: key, value }));
+      for (const h of paying) {
+        const key = by === "currency" ? (h.currency ?? "—") : h.isin.slice(0, 2);
+        sums.set(key, (sums.get(key) ?? 0) + income(h, mode));
+      }
+      return [...sums]
+        .sort((a, b) => b[1] - a[1])
+        .map(([key, value]) => ({ key, label: by === "country" ? countryName(key) : key, value }));
     }
-    const top = paying.slice(0, TOP).map((h) => ({ key: h.isin, label: h.name, value: income(h, mode) }));
-    const rest = paying.slice(TOP);
-    return rest.length === 0
-      ? top
-      : [
-          ...top,
-          { key: "rest", label: `Otras ${rest.length}`, value: rest.reduce((s, h) => s + income(h, mode), 0), muted: true },
-        ];
+    return folded(paying.map((h) => ({ key: h.isin, label: h.name, value: income(h, mode) })));
   }
 
   return (
@@ -77,23 +111,41 @@ function Breakdown({ data, mode }: { data: DividendsOverview; mode: Mode }) {
       description={
         reported
           ? "Previsión bruta a 12 meses, repartida con los ingresos que cada empresa declara en su informe anual (o, si no los desglosa, por su sector y país)."
-          : "Previsión a 12 meses."
+          : year !== null
+            ? `Lo cobrado en ${year} según tus archivos importados.`
+            : "Previsión a 12 meses."
       }
       actions={
+        <div className="flex flex-wrap gap-2">
+        <select
+          aria-label="Periodo del reparto"
+          className={SELECT}
+          value={year ?? "next"}
+          onChange={(e) => setYear(e.target.value)}
+        >
+          <option value="next">Próximos 12 meses</option>
+          {years.map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
         <Choice
           label="Repartir por"
           value={by}
           onChange={setBy}
           options={[
             { value: "company", label: "Empresa" },
-            { value: "sector", label: "Sector" },
-            { value: "geography", label: "Región" },
-            { value: "currency", label: "Divisa" },
+            { value: "country", label: "País" },
+            ...(year === null
+              ? ([
+                  { value: "sector", label: "Sector" },
+                  { value: "geography", label: "Región" },
+                  { value: "currency", label: "Divisa" },
+                ] as const)
+              : []),
           ]}
         />
+        </div>
       }
     >
-      {paying.length === 0 ? (
+      {year === null && paying.length === 0 ? (
         <Empty>No hay pagos previstos que repartir.</Empty>
       ) : reported && !split ? (
         failed ? (
@@ -220,11 +272,15 @@ function Growth({ holdings, mode }: { holdings: DividendHolding[]; mode: Mode })
   );
 }
 
-export function AnalysisView({ data, mode }: Readonly<{ data: DividendsOverview; mode: Mode }>) {
+export function AnalysisView({
+  data,
+  mode,
+  filter,
+}: Readonly<{ data: DividendsOverview; mode: Mode; filter: DividendsFilter }>) {
   return (
     <div className="space-y-6">
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <Breakdown data={data} mode={mode} />
+        <Breakdown data={data} mode={mode} filter={filter} />
         <Changes holdings={data.holdings} />
       </div>
       <Growth holdings={data.holdings} mode={mode} />

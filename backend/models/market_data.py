@@ -179,6 +179,23 @@ class DividendHistory(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)  # naive UTC
 
 
+class PriceHistory(Base):
+    """Weekly closes of one ticker, from the same Yahoo answer as its dividends.
+
+    `closes` is a JSON list of [date, close], oldest first: the last session of each week,
+    adjusted for splits but not for dividends, in the listing currency with pence divided.
+    Apart from `DividendHistory` because most reads of that one do not need 570 prices.
+
+    Not user-scoped: a ticker's price is the same for everybody.
+    """
+
+    __tablename__ = "price_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticker: Mapped[str] = mapped_column(String(20), nullable=False, unique=True, index=True)
+    closes: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+
+
 class EurexProductCache(Base):
     """One Eurex OSTK product for one symbol and day, read from the RDF.
 

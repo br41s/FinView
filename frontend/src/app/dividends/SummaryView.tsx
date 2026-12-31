@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -12,10 +12,11 @@ import {
   byYear,
   dayLabel,
   incomeGrowth,
+  monthsAcrossYears,
 } from "@/lib/dividends";
 
-import { ForecastChart, YearsChart } from "./charts";
-import { Section, eur, pct, signedPct } from "./ui";
+import { ForecastChart, MonthsAcrossYearsChart, YearsChart } from "./charts";
+import { Choice, Section, eur, pct, signedPct } from "./ui";
 
 const STATUS = {
   declared: "Pago pendiente",
@@ -63,6 +64,8 @@ export function SummaryView({ data, mode }: Readonly<{ data: DividendsOverview; 
     .map((span) => ({ span, value: incomeGrowth(years, span) }))
     .filter((g) => g.value !== null);
   const next = data.upcoming.slice(0, 8);
+  const [by, setBy] = useState<"year" | "month">("year");
+  const across = monthsAcrossYears(data, mode, 4);
 
   return (
     <div className="space-y-6">
@@ -101,7 +104,7 @@ export function SummaryView({ data, mode }: Readonly<{ data: DividendsOverview; 
         <div className="lg:col-span-2">
           <Section
             title="Previsión mes a mes"
-            description="Los pagos del último año, un año después y con el mismo importe: no supone subidas."
+            description="Los pagos del último año, un año después y con el mismo importe: no supone subidas. La línea discontinua es la media al mes."
           >
             {data.upcoming.length > 0 ? (
               <ForecastChart months={byMonth(data, mode)} />
@@ -124,14 +127,31 @@ export function SummaryView({ data, mode }: Readonly<{ data: DividendsOverview; 
       </div>
 
       <Section
-        title="Cobrado por año"
+        title={by === "year" ? "Cobrado por año" : "Mes a mes, por años"}
+        actions={
+          <Choice
+            label="Ver por"
+            value={by}
+            onChange={setBy}
+            options={[{ value: "year", label: "Año" }, { value: "month", label: "Mes" }]}
+          />
+        }
         description={
           data.last_received
             ? `Dividendos de tus archivos importados; el último es del ${dayLabel(data.last_received)}.`
             : "Dividendos de tus archivos importados."
         }
       >
-        {years.length > 0 ? (
+        {years.length > 0 && by === "month" ? (
+          <>
+            <MonthsAcrossYearsChart years={across.years} months={across.months} />
+            {across.undated && (
+              <p className="mt-3 text-xs text-muted-foreground">
+                No incluye los dividendos de ING y DEGIRO: su informe solo da el total del año.
+              </p>
+            )}
+          </>
+        ) : years.length > 0 ? (
           <>
             <YearsChart years={years} />
             {growth.length > 0 && (
